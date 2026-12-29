@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest, macos-15-intel, macos-15]
+        os: [ubuntu-22.04, windows-latest, macos-15-intel, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -33,12 +33,15 @@ jobs:
       - run: rustup default stable
       - run: cargo fmt --all -- --check
       - run: cargo test --locked --all-targets
+        timeout-minutes: 5
       - run: cargo clippy --locked --all-targets
       - name: Build CLI
         run: cargo build --locked --bin harness
       - name: Test interactive terminal
         if: runner.os == 'Linux'
-        run: python3 tests/tui_pty.py target/debug/harness
+        run: |
+          python3 tests/home_pty.py target/debug/harness
+          python3 tests/tui_pty.py target/debug/harness
       - name: Check public adapters at audited revisions
         shell: bash
         run: |

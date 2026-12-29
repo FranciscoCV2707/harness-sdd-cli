@@ -99,7 +99,48 @@ fn git(p: &Project, args: &[&str]) -> Result<Option<String>> {
     ))
 }
 
-fn file_digest(root: &Path, rel: &str) -> Result<Option<String>> {
+// Reuse a digest only within this worker, never trusting mtime/size alone.
+// ctime also changes on in-place edits followed by restoration of mtime.
+// On recently written files, coarse filesystems and Windows (whose std
+// metadata exposes creation time instead), always stream the bytes again.
+#[cfg(unix)]
+mod cache {
+    use std::{cell::RefCell, collections::HashMap, fs::Metadata, os::unix::fs::MetadataExt};
+    pub(super) type Key = [u64; 8];
+
+    thread_local! {
+        static HASHES: RefCell<HashMap<Key, String>> = RefCell::new(HashMap::new());
+    }
+    pub(super) fn key(m: &Metadata, now: u64) -> Option<Key> {
+        let changed = u64::try_from(m.ctime()).ok()?;
+        if now.saturating_sub(changed) < 2 || m.ctime_nsec() % 1_000_000 == 0 {
+            return None;
+        }
+        Some([
+            m.dev(),
+            m.ino(),
+            m.size(),
+            m.mode() as u64,
+            changed,
+            m.ctime_nsec() as u64,
+            m.mtime() as u64,
+            m.mtime_nsec() as u64,
+        ])
+    }
+    pub(super) fn lookup(id: Key) -> Option<String> {
+        HASHES.with_borrow(|m| m.get(&id).cloned())
+    }
+    pub(super) fn insert(id: Key, digest: String) {
+        HASHES.with_borrow_mut(|m| {
+            if m.len() >= super::MAX_FILES {
+                m.clear();
+            }
+            m.insert(id, digest);
+        });
+    }
+}
+
+fn file_digest(root: &Path, rel: &str, #[cfg(unix)] now: u64) -> Result<Option<String>> {
     let mut path = root.to_owned();
     let mut sha = Sha256::new();
     let mut components = Path::new(rel).components().peekable();
@@ -123,17 +164,34 @@ fn file_digest(root: &Path, rel: &str) -> Result<Option<String>> {
             sha.update(b"link");
             sha.update(fs::read_link(&path)?.as_os_str().as_encoded_bytes());
         } else if meta.is_file() {
+            #[cfg(unix)]
+            let identity = cache::key(&meta, now);
+            #[cfg(unix)]
+            if let Some(hash) = identity.and_then(cache::lookup) {
+                return Ok(Some(hash));
+            }
             sha.update(b"blob");
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
                 sha.update((meta.permissions().mode() & 0o111).to_le_bytes());
             }
-            let n = io::copy(&mut File::open(&path)?, &mut sha)?;
+            let mut file = File::open(&path)?;
+            let n = io::copy(&mut file, &mut sha)?;
             ensure!(
                 n == meta.len(),
                 "Un archivo cambió durante la auditoría. Repite la lectura"
             );
+            #[cfg(unix)]
+            if let Some(key) = identity {
+                ensure!(
+                    cache::key(&file.metadata()?, now) == Some(key),
+                    "El archivo cambió durante la lectura. Repite la auditoría"
+                );
+                let hash = format!("{:x}", sha.finalize());
+                cache::insert(key, hash.clone());
+                return Ok(Some(hash));
+            }
         } else if meta.is_dir() {
             // gitlinks are independent projects, never descend into their working copies.
             return Ok(None);
@@ -151,6 +209,7 @@ fn capture(p: &Project) -> Result<Value> {
             p,
             &[
                 "ls-files",
+                "-t",
                 "-z",
                 "--cached",
                 "--others",
@@ -160,8 +219,11 @@ fn capture(p: &Project) -> Result<Value> {
             ],
         )?
         .context("No se pudo consultar el índice Git")?;
-        for rel in listing.split_terminator('\0') {
-            if !rel.split('/').any(generated) {
+        // Git tags ordinary untracked entries with "? ". A versioned
+        // source directory named build/ or target/ is still source code.
+        for record in listing.split_terminator('\0') {
+            let (tag, rel) = record.split_once(' ').context("Ruta sin etiqueta Git")?;
+            if !rel.starts_with(".agent-team/") && (tag != "?" || !rel.split('/').any(generated)) {
                 paths.insert(rel.to_owned());
                 ensure!(
                     paths.len() <= MAX_FILES,
@@ -175,14 +237,24 @@ fn capture(p: &Project) -> Result<Value> {
         None
     };
     paths.insert("feature_list.json".into());
-    let mut files = BTreeMap::new();
+    let mut files = serde_json::Map::new();
+    #[cfg(unix)]
+    let now = journal::now()?;
     for path in paths {
-        if let Some(hash) = file_digest(&p.root, &path)? {
-            files.insert(path, hash);
+        if let Some(hash) = file_digest(
+            &p.root,
+            &path,
+            #[cfg(unix)]
+            now,
+        )? {
+            files.insert(path, Value::String(hash));
         }
     }
-    let mut data = json!({"head":head,"files":files});
-    data["fingerprint"] = json!(digest(&serde_json::to_vec(&data)?));
+    let mut data = json!({"head":head});
+    data["files"] = Value::Object(files);
+    let mut sha = Sha256::new();
+    serde_json::to_writer(&mut sha, &data)?;
+    data["fingerprint"] = json!(format!("{:x}", sha.finalize()));
     Ok(data)
 }
 
@@ -312,4 +384,30 @@ pub fn audit(p: &Project) -> Result<Value> {
         store.save("audit.json", &next)?;
     }
     Ok(report)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cached_hash_detects_same_size_rewrite_even_after_restoring_mtime() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let path = root.join("code.rs");
+        fs::write(&path, b"abc")?;
+        let timestamp = fs::metadata(&path)?.modified()?;
+        // Pretend the first sample happened after the two-second guard.
+        let now = journal::now()? + 5;
+        let before = file_digest(root, "code.rs", now)?;
+        assert_eq!(file_digest(root, "code.rs", now)?, before);
+        std::thread::sleep(std::time::Duration::from_millis(12));
+        fs::write(&path, b"def")?;
+        File::options()
+            .write(true)
+            .open(&path)?
+            .set_modified(timestamp)?;
+        assert_ne!(file_digest(root, "code.rs", now)?, before);
+        Ok(())
+    }
 }

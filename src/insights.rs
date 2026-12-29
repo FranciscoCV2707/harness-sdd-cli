@@ -148,23 +148,25 @@ fn pace(store: &Store, rows: &[Value]) -> Result<Value> {
     let mut days = BTreeMap::<u64, [u64; 2]>::new();
     for (key, v) in previous["days"].as_object().into_iter().flatten() {
         let day = key.parse::<u64>()?;
-        if day + 13 >= today {
+        if (today.saturating_sub(13)..=today).contains(&day) {
             days.insert(day, serde_json::from_value(v.clone())?);
         }
     }
     let entry = days.entry(today).or_default();
-    entry[0] += finished;
-    entry[1] += reopened;
+    entry[0] = entry[0].saturating_add(finished);
+    entry[1] = entry[1].saturating_add(reopened);
     let window = |end: u64| {
         let mut count = [0u64; 2];
+        let mut observed_days = 0;
         for (_, values) in days.range(end.saturating_sub(6)..=end) {
-            count[0] += values[0];
-            count[1] += values[1];
+            observed_days += 1;
+            count[0] = count[0].saturating_add(values[0]);
+            count[1] = count[1].saturating_add(values[1]);
         }
-        json!({"finished":count[0],"reopened":count[1]})
+        json!({"finished":count[0],"reopened":count[1],"observed_days":observed_days})
     };
     let out = json!({"since":first, "last_7_days":window(today),
-         "previous_7_days":window(today.saturating_sub(7)), "partial":today.saturating_sub(first/86400)<13});
+         "previous_7_days":window(today.saturating_sub(7)), "partial":days.len()<14});
     let next = json!({"first":first,"days":days,"tasks":statuses});
     if next != previous {
         store.save("pace.json", &next)?;

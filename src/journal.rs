@@ -15,8 +15,7 @@ pub fn now() -> Result<u64> {
     Ok(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())
 }
 
-// This is a filesystem index only. Always verify the full identity on read.
-pub(crate) fn directory(p: &Project) -> Result<PathBuf> {
+pub fn base() -> Result<PathBuf> {
     let base = env::var_os("HARNESS_STATE_DIR")
         .map(PathBuf::from)
         .or_else(|| env::home_dir().map(|h| h.join(".harness-sdd-cli")))
@@ -25,6 +24,12 @@ pub(crate) fn directory(p: &Project) -> Result<PathBuf> {
         base.is_absolute(),
         "HARNESS_STATE_DIR debe ser una ruta absoluta"
     );
+    Ok(base)
+}
+
+// This is a filesystem index only. Always verify the full identity on read.
+pub(crate) fn directory(p: &Project) -> Result<PathBuf> {
+    let base = base()?;
     let root = p
         .root
         .to_str()

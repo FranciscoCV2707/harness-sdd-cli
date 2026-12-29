@@ -15,16 +15,16 @@ pub struct Install {
     pub source: PathBuf,
     /// Nombre del proyecto. Por defecto se usa el nombre del directorio
     #[arg(long)]
-    name: Option<String>,
+    pub name: Option<String>,
     /// Plan JSON de Roblox en lugar del borrador
     #[arg(long, conflicts_with = "name")]
-    plan: Option<PathBuf>,
+    pub plan: Option<PathBuf>,
     /// Mostrar los pasos sin escribir
     #[arg(long)]
-    dry_run: bool,
+    pub dry_run: bool,
     /// Aceptar instalación sin diálogos
     #[arg(long)]
-    yes: bool,
+    pub yes: bool,
 }
 
 pub fn confirm(question: &str) -> Result<bool> {

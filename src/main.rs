@@ -1,5 +1,6 @@
 mod factory;
 mod herdr;
+mod home;
 mod insights;
 mod install;
 mod journal;
@@ -14,6 +15,7 @@ mod roles;
 mod routing;
 mod skills;
 mod snapshot;
+mod starter;
 mod team;
 mod terminal;
 mod tui;
@@ -46,6 +48,21 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Elegir entre proyectos recientes, nuevo proyecto e importación
+    Home,
+    /// Crear un proyecto desde plantillas verificadas o un clon propio
+    New(home::New),
+    /// Abrir y recordar proyectos sin ejecutar sus scripts
+    Open {
+        path: Option<PathBuf>,
+        #[arg(long, conflicts_with = "path")]
+        all: bool,
+    },
+    /// Reinstalar la última CLI publicada por usuario. Sin --apply solo informa
+    Upgrade {
+        #[arg(long)]
+        apply: bool,
+    },
     /// Detectar raíz y adaptador sin ejecutar scripts
     Detect,
     /// Leer tareas locales sin iniciar herramientas
@@ -150,6 +167,8 @@ enum Action {
     Publish,
     /// Ver la rama y los archivos modificados
     Git,
+    /// Archivos preparados y cambios pendientes en texto plano
+    Diff,
     /// Consultar las últimas cinco ejecuciones de Actions mediante gh
     Ci,
     /// Enumerar proyectos instalados en las carpetas hijas de -C
@@ -226,7 +245,26 @@ fn app(cli: Cli) -> Result<i32> {
     if let Some(Action::Fleet) = &cli.command {
         return overview::fleet(&cli.project);
     }
-    let mut p = Project::find(&cli.project, cli.kind)?;
+    match cli.command {
+        Some(Action::Home) => return home::home(&cli.project, cli.power),
+        Some(Action::New(opts)) => return home::new(&cli.project, cli.kind, opts, cli.power),
+        Some(Action::Open { path, all }) => return home::open(&cli.project, path, all, cli.power),
+        Some(Action::Upgrade { apply }) => return home::upgrade(apply),
+        _ => {}
+    }
+    let mut p = match Project::find(&cli.project, cli.kind) {
+        Ok(p) => p,
+        Err(_)
+            if cli.kind.is_none()
+                && cli.project.is_dir()
+                && cli.command.is_none()
+                && io::stdin().is_terminal()
+                && io::stdout().is_terminal() =>
+        {
+            return home::home(&cli.project, cli.power)
+        }
+        Err(e) => return Err(e),
+    };
     p.power = cli.power;
     let command = cli.command.unwrap_or_else(|| {
         if io::stdin().is_terminal() && io::stdout().is_terminal() {
@@ -263,7 +301,11 @@ fn app(cli: Cli) -> Result<i32> {
             }
             return p.run(&["status"]);
         }
-        Action::Init(_) => unreachable!(),
+        Action::Home
+        | Action::New(_)
+        | Action::Open { .. }
+        | Action::Upgrade { .. }
+        | Action::Init(_) => unreachable!(),
         Action::Tui {
             live,
             interval,
@@ -276,6 +318,11 @@ fn app(cli: Cli) -> Result<i32> {
                 project.power = cli.power;
                 if !projects.iter().any(|other| other.root == project.root) {
                     projects.push(project);
+                }
+            }
+            if io::stdin().is_terminal() && io::stdout().is_terminal() {
+                if let Err(e) = home::remember(&projects) {
+                    eprintln!("No se pudo guardar la lista de recientes. {e}");
                 }
             }
             return tui::run(&projects, live, interval, target);
@@ -380,6 +427,7 @@ fn app(cli: Cli) -> Result<i32> {
         Action::Branch { name: None } => return p.run(&["branch"]),
         Action::Branch { name: Some(name) } => return p.run(&["branch", team::id(&name)?]),
         Action::Git => return local_tool(&p, "git", &["status", "--short", "--branch"]),
+        Action::Diff => print!("{}", monitor::diff(&p)?),
         Action::Ci => {
             return local_tool(
                 &p,

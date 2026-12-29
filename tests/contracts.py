@@ -29,6 +29,16 @@ def main():
                                     stdout=subprocess.PIPE, timeout=120)
             return json.loads(result.stdout) if parsed else result.stdout
 
+        def native(root):
+            run(base, "open", root, parsed=True)
+            run(root, "audit", parsed=True)
+            assert not run(root, "audit", parsed=True)["changed"]
+            run(root, "roles", "set", "review", "claude", parsed=True)
+            assert run(root, "roles", "list", parsed=True)["review"] == "claude"
+            run(root, "goal", "--done", "2", "--tokens", "20000", parsed=True)
+            assert run(root, "stats", parsed=True)["goal"]["tokens"] == 20000
+            assert run(root, "terminal", "list", parsed=True) == []
+
         if os.name != "nt":
             app = base / "demo"
             run(base, "init", app, "--source", sdd, "--yes")
@@ -42,6 +52,11 @@ def main():
             assert "slots" in run(app, "resources", parsed=True)
             run(app, "skills", "verify")
             run(app, "team", "plan")
+            native(app)
+            starter = base / "InicioRust"
+            run(base, "new", starter, "--stack", "rust", "--source", sdd, "--yes")
+            assert (starter / "app/src/main.rs").is_file()
+            assert (starter / "ARRANQUE.md").is_file()
             print("SDD OK")
         else:
             env["USERPROFILE"] = tmp
@@ -63,6 +78,12 @@ def main():
         run(game, "plan", parsed=True)
         assert "RBX-001" in run(game, "brief", "RBX-001")
         assert "tools" in run(game, "team", "doctor", parsed=True)
+        native(game)
+        extra = base / "FaroDos"
+        run(base, "new", extra, "--stack", "roblox", "--source", roblox, "--yes")
+        assert run(extra, "detect", parsed=True)["adapter"] == "roblox"
+        projects = run(base, "open", "--all", parsed=True)
+        assert len(projects) == (2 if os.name == "nt" else 4)
         print("Roblox OK")
 
 

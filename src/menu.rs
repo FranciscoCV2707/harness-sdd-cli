@@ -1,9 +1,55 @@
 use crate::project::Kind;
 
-pub type Entry = (&'static str, &'static [&'static str]);
+#[derive(Clone, Copy)]
+pub enum Action {
+    Script(&'static [&'static str]),
+    Cli(&'static [&'static str]),
+    Key(char),
+}
+pub type Entry = (&'static str, Action);
 
 pub fn entries(kind: Kind) -> Vec<Entry> {
-    let mut sections: Vec<Entry> = vec![("Estado nativo", &["status"])];
+    use Action::*;
+    let mut out = vec![
+        ("Tablero de tareas", Key(' ')),
+        ("Abrir proyecto", Cli(&["open"])),
+        ("Nuevo proyecto", Cli(&["new"])),
+        ("Bandeja de avisos", Key('i')),
+        ("Terminales persistentes", Key('t')),
+        ("Auditoría local", Key('f')),
+        ("Git · diferencias", Key('v')),
+        ("Agentes y recursos", Key('h')),
+        ("Cuotas y presupuesto", Key('a')),
+        ("Metas, tokens y ritmo", Key('u')),
+        ("Historial nocturno", Key('y')),
+        (
+            "Modo noche · un ciclo",
+            Cli(&["night", "--check", "--audit"]),
+        ),
+        ("Proponer reparto", Key('p')),
+        ("Preferencias de roles", Cli(&["roles", "list"])),
+        ("Elegir rol y cliente", Key('e')),
+        ("Editar metas", Key('G')),
+        ("Preparar relevo de tarea", Key('R')),
+        ("Encargo de tarea", Key('b')),
+        ("Lecturas en vivo · alternar", Key('l')),
+        ("Orden de proyectos", Key('o')),
+        ("Barra de proyectos", Key('z')),
+        ("Cambiar tema", Key('m')),
+        ("Ayuda y atajos", Key('?')),
+    ];
+    out.extend(
+        scripts(kind)
+            .into_iter()
+            .map(|(name, args)| (name, Script(args))),
+    );
+    out
+}
+
+type Script = (&'static str, &'static [&'static str]);
+
+fn scripts(kind: Kind) -> Vec<Script> {
+    let mut sections: Vec<Script> = vec![("Estado nativo", &["status"])];
     match kind {
         Kind::Sdd => {
             sections.push(("Contexto del proyecto", &["context"]));
@@ -80,7 +126,11 @@ mod tests {
     #[test]
     fn menu_excludes_paid_routes_and_approval_overrides() {
         for kind in [Kind::Sdd, Kind::Roblox] {
-            for (_, args) in entries(kind) {
+            for (_, action) in entries(kind) {
+                let args = match action {
+                    Action::Cli(args) | Action::Script(args) => args,
+                    _ => continue,
+                };
                 assert!(!args.contains(&"--execute"));
                 assert!(!args.contains(&"--authorized"));
                 assert!(!args.contains(&"run"));

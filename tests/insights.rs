@@ -82,6 +82,7 @@ fn git_detects_edits_even_with_same_name_and_length_and_no_commit() {
     lab.write(".gitignore", "cache/\n");
     lab.write("src/file with space.rs", "old");
     lab.write("removed.rs", "x");
+    lab.write("src/build/index.rs", "fn setup() {}");
     lab.git(&["init", "-q"]);
     lab.git(&["add", "."]);
     lab.git(&["commit", "-qm", "base"]);
@@ -107,6 +108,11 @@ fn git_detects_edits_even_with_same_name_and_length_and_no_commit() {
     );
     assert_ne!(edit["fingerprint"], edit2["fingerprint"]);
     assert_eq!(lab.read(&["audit"])["changed"], false);
+    lab.write("src/build/index.rs", "fn setup() { todo!() }");
+    assert_eq!(
+        lab.read(&["audit"])["modified"],
+        json!(["src/build/index.rs"])
+    );
     lab.git(&["add", "-A"]);
     lab.git(&["commit", "-qm", "next"]);
     let clean = lab.read(&["audit"]);

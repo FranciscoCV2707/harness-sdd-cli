@@ -1,458 +1,688 @@
-use crate::herdr::Target;
-use crate::menu::{entries, Entry};
-use crate::monitor::{Monitor, Page};
-use crate::project::{clean, title, Project};
-use crate::snapshot;
-use anyhow::{ensure, Result};
-use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
-use crossterm::terminal::{
-    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+//! Native dashboard. Every project keeps its own trust flag and background readers.
+mod preferences;
+mod project_view;
+mod render;
+
+use crate::{
+    herdr::Target,
+    menu::{entries, Action, Entry},
+    monitor::{Monitor, Page},
+    project::{self, clean, title, Kind, Project},
+    snapshot, terminal,
 };
-use ratatui::layout::{Constraint, Direction, Layout};
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Gauge, List, ListState, Paragraph, Wrap};
-use ratatui::{DefaultTerminal, Frame};
+use anyhow::{ensure, Result};
+use crossterm::{
+    event::{
+        self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,
+        KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    },
+    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
+};
+use preferences::Settings;
+use project_view::{Alert, View};
+use ratatui::{
+    layout::{Position, Rect},
+    DefaultTerminal,
+};
 use serde_json::Value;
-use std::io::{self, IsTerminal, Write};
-use std::sync::mpsc::{channel, Receiver};
-use std::time::{Duration, Instant};
+use std::{
+    io::{self, IsTerminal, Write},
+    process::Command,
+    time::{Duration, Instant},
+};
 
-const MINT: Color = Color::Rgb(91, 225, 185);
-const BLUE: Color = Color::Rgb(144, 184, 255);
-const GOLD: Color = Color::Rgb(255, 203, 110);
-
-struct View {
-    monitor: Monitor,
-    rows: Vec<Value>,
-    index: usize,
-    commands: Vec<Entry>,
-    choice: usize,
-    actions: bool,
-    confirm: Option<Vec<String>>,
-    live: bool,
-    scroll: u16,
-    info: Vec<String>,
-    error: Option<String>,
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum Mode {
+    Tasks,
+    Actions,
+    Find,
+    Inbox,
+    Sessions,
+    Help,
 }
 
-impl View {
-    fn new(p: &Project, live: bool) -> Self {
-        let mut view = Self {
-            monitor: Monitor::default(),
-            rows: vec![],
-            index: 0,
-            commands: entries(p.kind),
-            choice: 0,
-            actions: false,
-            confirm: None,
-            live,
-            scroll: 0,
-            info: vec![],
-            error: None,
+#[derive(Clone, Copy)]
+enum Input {
+    Role,
+    Goal,
+    Shell,
+}
+impl Input {
+    fn args(self, text: &str) -> Result<Request> {
+        let parts = text.split_whitespace().collect::<Vec<_>>();
+        let args = match (self, parts.as_slice()) {
+            (Self::Role, [role, "auto"]) => vec!["roles", "clear", crate::team::id(role)?],
+            (Self::Role, [role, client]) => vec![
+                "roles",
+                "set",
+                crate::team::id(role)?,
+                crate::team::id(client)?,
+            ],
+            (Self::Goal, ["borrar"]) => vec!["goal", "--clear"],
+            (Self::Goal, [done, tokens])
+                if done.parse::<u32>().is_ok() && tokens.parse::<u64>().is_ok() =>
+            {
+                vec!["goal", "--done", done, "--tokens", tokens]
+            }
+            (Self::Shell, [name]) => return Ok(Request::Start(crate::team::id(name)?.to_owned())),
+            _ => anyhow::bail!("Formato inválido. Sigue el ejemplo."),
         };
-        view.read(p);
-        view
+        Ok(Request::Cli(owned(&args)))
     }
-
-    fn read(&mut self, p: &Project) {
-        match p.board() {
-            Ok(rows) => {
-                self.index = self.index.min(rows.len().saturating_sub(1));
-                self.rows = rows;
-                self.error = None;
-            }
-            Err(err) => {
-                self.rows.clear();
-                self.index = 0;
-                self.error = Some(clean(&err.to_string()));
-            }
+    fn help(self) -> &'static str {
+        match self {
+            Self::Role => "Rol y cliente · ej. implement codex o review auto",
+            Self::Goal => "Tareas y tokens · ej. 5 200000 o borrar",
+            Self::Shell => "Nueva terminal · nombre, ej. pruebas",
         }
     }
+}
 
-    fn navigate(&mut self, down: bool) {
-        let (i, n) = if self.actions {
-            (&mut self.choice, self.commands.len())
-        } else {
-            (&mut self.index, self.rows.len())
+enum Request {
+    Script(Vec<String>),
+    Cli(Vec<String>),
+    Start(String),
+    Attach(String),
+    Stop(String),
+}
+impl Request {
+    fn label(&self) -> String {
+        match self {
+            Self::Script(args) => format!("Proyecto → {}", args.join(" ")),
+            Self::Cli(args) => format!("harness {}", args.join(" ")),
+            Self::Start(s) => format!("Iniciar terminal {s}"),
+            Self::Attach(s) => format!("Conectar terminal {s}"),
+            Self::Stop(s) => format!("Cerrar terminal {s} y su trabajo activo"),
+        }
+    }
+}
+
+fn owned(args: &[&str]) -> Vec<String> {
+    args.iter().map(|s| s.to_string()).collect()
+}
+
+#[derive(Default)]
+struct HitAreas {
+    sidebar: Rect,
+    side_start: usize,
+    list: Rect,
+    list_start: usize,
+    detail: Rect,
+    body: Rect,
+    wide: bool,
+}
+
+struct Desk {
+    views: Vec<View>,
+    current: usize,
+    order: Vec<usize>,
+    settings: Settings,
+    mode: Mode,
+    choice: usize,
+    input: Option<Input>,
+    search: String,
+    confirm: Option<Request>,
+    scroll: u16,
+    hit: HitAreas,
+    dragging: bool,
+    notice: String,
+}
+
+impl Desk {
+    fn new(projects: &[Project], live: bool, target: Target) -> Self {
+        let views = projects
+            .iter()
+            .map(|p| View::new(p, live, target.clone()))
+            .collect();
+        let mut desk = Self {
+            views,
+            current: 0,
+            order: (0..projects.len()).collect(),
+            settings: Settings::read(&projects[0]).unwrap_or_default(),
+            mode: Mode::Tasks,
+            choice: 0,
+            input: None,
+            search: String::new(),
+            confirm: None,
+            scroll: 0,
+            hit: HitAreas::default(),
+            dragging: false,
+            notice: String::new(),
         };
-        if n != 0 {
-            *i = if down { (*i + 1) % n } else { (*i + n - 1) % n };
+        desk.sort();
+        desk
+    }
+    fn sort(&mut self) {
+        if self.settings.alphabetical {
+            self.order
+                .sort_by_cached_key(|&i| self.views[i].folder.to_lowercase());
+        } else {
+            self.order.sort_by_key(|&i| self.views[i].priority());
+        }
+    }
+    fn save(&mut self) {
+        if let Err(e) = self.settings.save(&self.views[0].project) {
+            self.notice = clean(&e.to_string());
+        }
+    }
+    fn current(&self) -> &View {
+        &self.views[self.current]
+    }
+    fn active(&mut self) -> &mut View {
+        &mut self.views[self.current]
+    }
+    fn queue(&self) -> Vec<(usize, &Alert)> {
+        self.order
+            .iter()
+            .flat_map(|&i| self.views[i].alerts.iter().map(move |alert| (i, alert)))
+            .collect()
+    }
+    fn matches(&self) -> Vec<Entry> {
+        fn normalize(text: &str) -> String {
+            text.to_lowercase()
+                .replace('á', "a")
+                .replace('é', "e")
+                .replace('í', "i")
+                .replace('ó', "o")
+                .replace('ú', "u")
+        }
+        let terms = normalize(&self.search);
+        self.current()
+            .commands
+            .iter()
+            .copied()
+            .filter(|(name, action)| {
+                if self.mode != Mode::Find {
+                    return true;
+                }
+                let mut tags = normalize(name);
+                tags.push(' ');
+                match action {
+                    Action::Cli(args) | Action::Script(args) => tags.push_str(&args.join(" ")),
+                    Action::Key('v') => tags.push_str("diff"),
+                    Action::Key('u') => tags.push_str("stats usage"),
+                    Action::Key('G') => tags.push_str("goal"),
+                    Action::Key('R') => tags.push_str("handoff"),
+                    Action::Key('i') => tags.push_str("inbox"),
+                    Action::Key('h') => tags.push_str("agents"),
+                    Action::Key('b') => tags.push_str("brief"),
+                    Action::Key('a') => tags.push_str("budget"),
+                    Action::Key('p') => tags.push_str("route"),
+                    _ => {}
+                }
+                terms.split_whitespace().all(|t| tags.contains(t))
+            })
+            .collect()
+    }
+    fn count(&self) -> usize {
+        match self.mode {
+            Mode::Tasks => self.current().rows.len(),
+            Mode::Actions | Mode::Find => self.matches().len(),
+            Mode::Inbox => self.views.iter().map(|v| v.alerts.len()).sum(),
+            Mode::Sessions => self.current().monitor.sessions.len(),
+            Mode::Help => 0,
+        }
+    }
+    fn selection(&self) -> usize {
+        if self.mode == Mode::Tasks {
+            self.current().index
+        } else {
+            self.choice
+        }
+    }
+    fn select(&mut self, index: usize) {
+        let selected = index.min(self.count().saturating_sub(1));
+        if self.mode == Mode::Tasks {
+            self.active().index = selected;
+        } else {
+            self.choice = selected;
         }
         self.scroll = 0;
     }
-
-    fn draw(&self, frame: &mut Frame, p: &Project) {
-        let area = frame.area();
-        if area.width < 54 || area.height < 13 {
-            frame.render_widget(Paragraph::new("Amplía a 54×13 · q salir"), area);
+    fn navigate(&mut self, down: bool) {
+        let n = self.count();
+        if n == 0 {
             return;
         }
-        let [head, bar, body, foot] = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Min(6),
-            Constraint::Length(3),
-        ])
-        .areas(area);
-        let folder = p.root.file_name().unwrap_or_default().to_string_lossy();
-        frame.render_widget(
-            Line::from(vec![
-                Span::styled(
-                    " HARNESS ",
-                    Style::default()
-                        .fg(Color::Black)
-                        .bg(MINT)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                Span::styled(
-                    format!("  {} / {}  ", p.kind.label(), clean(&folder)),
-                    Style::default().fg(BLUE),
-                ),
-                Span::styled(
-                    if self.live {
-                        "● EN VIVO"
-                    } else {
-                        "○ LOCAL"
-                    },
-                    Style::default().fg(GOLD),
-                ),
-                Span::styled(
-                    if self.live {
-                        format!("  · {} avisos", self.monitor.count())
-                    } else {
-                        String::new()
-                    },
-                    Style::default().fg(GOLD),
-                ),
-            ]),
-            head,
-        );
-        let done = self
-            .rows
-            .iter()
-            .filter(|row| row["status"] == "done")
-            .count();
-        let total = self.rows.len();
-        frame.render_widget(
-            Gauge::default()
-                .gauge_style(Style::default().fg(MINT).bg(Color::DarkGray))
-                .ratio(done as f64 / total.max(1) as f64)
-                .label(format!("{done} / {total} completadas")),
-            bar,
-        );
-        let [left, right] = Layout::default()
-            .direction(if body.width >= 86 {
-                Direction::Horizontal
-            } else {
-                Direction::Vertical
-            })
-            .constraints([Constraint::Percentage(42), Constraint::Percentage(58)])
-            .areas(body);
-        let (heading, pos, items) = if self.actions {
-            (
-                " Acciones ",
-                self.choice,
-                self.commands
-                    .iter()
-                    .map(|(s, _)| s.to_string())
-                    .collect::<Vec<_>>(),
-            )
-        } else {
-            (
-                " Tareas ",
-                self.index,
-                self.rows
-                    .iter()
-                    .map(|r| {
-                        format!(
-                            "{:12} {}",
-                            clean(r["status"].as_str().unwrap_or("?")),
-                            title(r)
-                        )
-                    })
-                    .collect::<Vec<_>>(),
-            )
-        };
-        let list = List::new(items)
-            .block(
-                Block::bordered()
-                    .title(heading)
-                    .border_style(Style::default().fg(BLUE)),
-            )
-            .highlight_style(Style::default().fg(Color::Black).bg(BLUE))
-            .highlight_symbol(" › ");
-        let mut state = ListState::default().with_selected(Some(pos));
-        frame.render_stateful_widget(list, left, &mut state);
-        let mut detail = vec![];
-        if let Some(err) = &self.error {
-            detail.push(format!("Aviso · {err}"));
-        }
-        if self.actions {
-            let (name, args) = self.commands[self.choice];
-            detail.push(name.to_string());
-            detail.push(format!("Ejecutar → {}", args.join(" ")));
-            detail.push("Se usará el código de este proyecto.".into());
-        } else if let Some(row) = self.rows.get(self.index) {
-            let prefix = row["external_id"]
-                .as_str()
-                .map(|s| format!("{} · ", clean(s)))
-                .unwrap_or_default();
-            detail.push(format!("{prefix}{}", title(row)));
-            if let Some(text) = row["description"].as_str() {
-                detail.push(clean(text));
-            }
-            if let Some(deps) = row["depends_on"].as_array().filter(|v| !v.is_empty()) {
-                detail.push(format!("Depende de {}", Value::Array(deps.clone())));
-            }
-        } else if self.error.is_none() {
-            detail.push("Todavía no hay tareas. Pulsa Tab para ver las acciones.".into());
-        }
-        detail.push(String::new());
-        if self.live {
-            detail.extend(self.info.iter().cloned());
-        } else {
-            detail.push(
-                "Pulsa l para consultar agentes y recursos en un proyecto de confianza.".into(),
-            );
-        }
-        let mut heading = " Detalle ";
-        if let Some(page) = self.monitor.page {
-            heading = page.title();
-            detail = self.monitor.detail(page);
-        }
-        let text = Paragraph::new(detail.join("\n"))
-            .block(
-                Block::bordered()
-                    .title(heading)
-                    .border_style(Style::default().fg(MINT)),
-            )
-            .scroll((self.scroll, 0))
-            .wrap(Wrap { trim: false });
-        frame.render_widget(text, right);
-        let tip = if let Some(args) = &self.confirm {
-            format!("s confirmar · Esc cancelar\nEjecutar {}", args.join(" "))
-        } else {
-            if self.live {
-                " Tab tareas/acciones · n proyecto · l local · q salir\n i avisos · h Herdr · p reparto · y historial · r leer\n f auditoría · d ritmo · u uso · a consultar cuentas".into()
-            } else {
-                " Tab tareas/acciones · ↑↓ elegir · Enter abrir\n l en vivo · r refrescar · b encargo · n proyecto\n Re/Av Pág detalle · q salir".into()
-            }
-        };
-        frame.render_widget(Paragraph::new(tip).style(Style::default().fg(GOLD)), foot);
+        let i = self.selection();
+        self.select(if down { (i + 1) % n } else { (i + n - 1) % n });
     }
-}
-
-fn invoke(p: &Project, terminal: &mut DefaultTerminal, args: &[&str]) -> Result<()> {
-    disable_raw_mode()?;
-    crossterm::execute!(io::stdout(), LeaveAlternateScreen, crossterm::cursor::Show)?;
-    match p.run(args) {
-        Ok(code) => println!("\nSalida del harness · {code}"),
-        Err(e) => eprintln!("{e:#}"),
+    fn switch(&mut self, mode: Mode) {
+        self.choice = 0;
+        self.scroll = 0;
+        self.mode = mode;
+        self.input = None;
+        self.search.clear();
+        self.active().monitor.page = None;
     }
-    print!("Pulsa Intro para volver ");
-    io::stdout().flush()?;
-    io::stdin().read_line(&mut String::new())?;
-    enable_raw_mode()?;
-    crossterm::execute!(io::stdout(), EnterAlternateScreen)?;
-    terminal.clear()?;
-    Ok(())
-}
-
-fn session(
-    terminal: &mut DefaultTerminal,
-    projects: &[Project],
-    mut view: View,
-    interval: u64,
-) -> Result<()> {
-    let mut current = 0;
-    let mut next = Instant::now();
-    let mut pending: Option<Receiver<Result<Value>>> = None;
-    let mut dirty = true;
-    loop {
-        let p = &projects[current];
-        if view.live {
-            dirty |= view.monitor.poll(p);
+    fn focus(&mut self, index: usize) {
+        self.current = index;
+        self.switch(Mode::Tasks);
+    }
+    fn open(&mut self, page: Page) {
+        self.switch(if page == Page::Sessions {
+            Mode::Sessions
+        } else {
+            Mode::Tasks
+        });
+        if !self.current().live
+            && matches!(
+                page,
+                Page::Agents | Page::Accounts | Page::Route | Page::Git | Page::Audit
+            )
+        {
+            self.notice = "Pulsa l para confiar en este proyecto y repite la acción.".into();
+            return;
         }
-        if let Some(rx) = &pending {
-            match rx.try_recv() {
-                Ok(value) => {
-                    if view.live {
-                        view.info = match value {
-                            Ok(v) => {
-                                let lines = snapshot::lines(&v, p.kind);
-                                view.monitor.native(p, v);
-                                lines
-                            }
-                            Err(e) => {
-                                view.monitor.native(p, Value::Null);
-                                vec![clean(&e.to_string())]
-                            }
-                        };
+        let v = self.active();
+        v.monitor.open(&v.project, page, false);
+    }
+    fn task(&mut self, op: &str) {
+        let view = self.current();
+        let id = view.rows.get(view.index).and_then(|row| {
+            if view.project.kind == Kind::Roblox {
+                row["external_id"].as_str().or_else(|| row["name"].as_str())
+            } else {
+                row["name"].as_str()
+            }
+        });
+        if let Some(name) = id.filter(|name| crate::team::id(name).is_ok()) {
+            self.confirm = Some(Request::Cli(owned(&[op, name])));
+        } else {
+            self.notice = "Selecciona una tarea con identificador válido".into();
+        }
+    }
+    fn alert(&mut self, dismiss: bool) {
+        let Some((i, alert)) = self.queue().get(self.choice).copied() else {
+            return;
+        };
+        let task = alert.task;
+        if dismiss {
+            let text = alert.text.clone();
+            self.views[i].dismiss(text);
+            self.sort();
+            self.select(self.choice);
+        } else {
+            let detail = alert.text.clone();
+            self.focus(i);
+            if let Some(task) = task {
+                self.select(task);
+            } else if self.current().live {
+                self.open(Page::Agents);
+            }
+            self.notice = detail;
+        }
+    }
+    fn session_name(&self) -> Option<String> {
+        self.current()
+            .monitor
+            .sessions
+            .get(self.choice)?
+            .get("name")?
+            .as_str()
+            .map(String::from)
+    }
+    fn activate(&mut self) {
+        match self.mode {
+            Mode::Actions | Mode::Find => {
+                if let Some((_, action)) = self.matches().get(self.choice).copied() {
+                    self.switch(Mode::Tasks);
+                    match action {
+                        Action::Script(args) => self.confirm = Some(Request::Script(owned(args))),
+                        Action::Cli(args) => self.confirm = Some(Request::Cli(owned(args))),
+                        Action::Key(ch) => self.shortcut(ch),
                     }
-                    pending = None;
-                    dirty = true;
                 }
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    pending = None;
-                    view.info = vec!["La consulta se interrumpió".into()];
-                    dirty = true;
-                }
-                Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
+            Mode::Inbox => self.alert(false),
+            Mode::Sessions => self.confirm = self.session_name().map(Request::Attach),
+            Mode::Help => self.switch(Mode::Tasks),
+            Mode::Tasks => self.switch(Mode::Actions),
         }
-        if Instant::now() >= next {
-            view.read(p);
-            if view.live && pending.is_none() {
-                view.monitor.every_interval();
-                let (tx, rx) = channel();
-                let project = p.clone();
-                std::thread::spawn(move || {
-                    let _ = tx.send(snapshot::fetch(&project));
-                });
-                pending = Some(rx);
-                if view.info.is_empty() {
-                    view.info.push("Consultando…".into());
+    }
+    fn shortcut(&mut self, ch: char) {
+        if let Some(page) = Page::key(ch) {
+            self.open(page);
+            return;
+        }
+        match ch {
+            ' ' => self.switch(Mode::Tasks),
+            'n' => self.focus((self.current + 1) % self.views.len()),
+            'j' | 'k' => self.navigate(ch == 'j'),
+            'i' => self.switch(Mode::Inbox),
+            'x' if self.mode == Mode::Inbox => self.alert(true),
+            'x' if self.mode == Mode::Sessions => {
+                self.confirm = self.session_name().map(Request::Stop)
+            }
+            '+' if self.mode == Mode::Sessions => self.input = Some(Input::Shell),
+            'G' => self.input = Some(Input::Goal),
+            'e' => self.input = Some(Input::Role),
+            'b' => self.task("brief"),
+            'R' => self.task("handoff"),
+            '?' => self.switch(Mode::Help),
+            'g' => {
+                let v = self.active();
+                v.monitor.focus_first(&v.project);
+            }
+            'l' => {
+                self.switch(Mode::Tasks);
+                self.active().toggle_live();
+            }
+            'r' => {
+                let now = Instant::now();
+                if self.mode == Mode::Inbox {
+                    for v in &mut self.views {
+                        v.next = now;
+                    }
+                }
+                let v = self.active();
+                v.next = now;
+                if let Some(page) = v.monitor.page {
+                    v.monitor.open(&v.project, page, true);
                 }
             }
-            next = Instant::now() + Duration::from_secs(interval);
+            'm' | 'o' | 'z' | '[' | ']' => {
+                match ch {
+                    'm' => self.settings.theme = (self.settings.theme + 1) % 3,
+                    'o' => {
+                        self.settings.alphabetical = !self.settings.alphabetical;
+                        self.sort();
+                    }
+                    'z' => self.settings.sidebar = !self.settings.sidebar,
+                    '[' => self.settings.split = (self.settings.split - 5).max(25),
+                    _ => self.settings.split = (self.settings.split + 5).min(70),
+                }
+                self.save();
+            }
+            _ => {}
+        }
+    }
+    fn edit(&mut self, key: KeyCode) {
+        match key {
+            KeyCode::Esc => {
+                self.input = None;
+                self.search.clear();
+                if self.mode == Mode::Find {
+                    self.switch(Mode::Tasks);
+                }
+            }
+            KeyCode::Enter => {
+                if let Some(form) = self.input {
+                    match form.args(&self.search) {
+                        Ok(request) => {
+                            self.confirm = Some(request);
+                            self.input = None;
+                            self.search.clear();
+                        }
+                        Err(e) => self.notice = clean(&e.to_string()),
+                    }
+                } else {
+                    self.activate();
+                }
+            }
+            KeyCode::Up | KeyCode::Down if self.input.is_none() => {
+                self.navigate(key == KeyCode::Down)
+            }
+            KeyCode::Backspace => {
+                self.search.pop();
+                self.choice = 0;
+            }
+            KeyCode::Char(ch) if !ch.is_control() && self.search.len() < 100 => {
+                self.search.push(ch);
+                self.choice = 0;
+            }
+            _ => {}
+        }
+    }
+    fn key(&mut self, key: KeyEvent) -> bool {
+        self.notice.clear();
+        if self.input.is_some() || self.mode == Mode::Find {
+            self.edit(key.code);
+            return true;
+        }
+        match key.code {
+            KeyCode::Char('q') => return false,
+            KeyCode::Esc if self.mode == Mode::Tasks && self.current().monitor.page.is_none() => {
+                return false
+            }
+            KeyCode::Esc => self.switch(Mode::Tasks),
+            KeyCode::Char('k') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.switch(Mode::Find)
+            }
+            KeyCode::Char(ch) => self.shortcut(self.settings.remap(ch)),
+            KeyCode::Up | KeyCode::Down => self.navigate(key.code == KeyCode::Down),
+            KeyCode::PageDown => self.scroll = self.scroll.saturating_add(5),
+            KeyCode::PageUp => self.scroll = self.scroll.saturating_sub(5),
+            KeyCode::Tab | KeyCode::BackTab => self.switch(if self.mode == Mode::Actions {
+                Mode::Tasks
+            } else {
+                Mode::Actions
+            }),
+            KeyCode::Enter => self.activate(),
+            _ => {}
+        }
+        true
+    }
+    fn mouse(&mut self, mouse: MouseEvent) -> bool {
+        use MouseEventKind::*;
+        if self.input.is_some() || self.confirm.is_some() {
+            return false;
+        }
+        let point = Position::new(mouse.column, mouse.row);
+        let h = &self.hit;
+        match mouse.kind {
+            Down(MouseButton::Left) if h.sidebar.contains(point) => {
+                let idx = h.side_start + usize::from(point.y - h.sidebar.y);
+                if let Some(&p) = self.order.get(idx) {
+                    self.focus(p);
+                }
+            }
+            Down(MouseButton::Left) if h.list.contains(point) => {
+                let idx = h.list_start + usize::from(point.y - h.list.y);
+                if idx < self.count() {
+                    if idx == self.selection() {
+                        self.activate();
+                    } else {
+                        self.select(idx);
+                    }
+                }
+            }
+            Down(MouseButton::Left) if h.body.contains(point) => {
+                self.dragging = if h.wide {
+                    point.x.abs_diff(h.detail.x) <= 1
+                } else {
+                    point.y.abs_diff(h.detail.y) <= 1
+                };
+            }
+            Drag(MouseButton::Left) if self.dragging => {
+                let (offset, total) = if h.wide {
+                    (point.x.saturating_sub(h.body.x), h.body.width)
+                } else {
+                    (point.y.saturating_sub(h.body.y), h.body.height)
+                };
+                self.settings.split =
+                    (100 * u32::from(offset) / u32::from(total.max(1))).clamp(25, 70) as u16;
+            }
+            Up(_) if self.dragging => {
+                self.dragging = false;
+                self.save();
+            }
+            ScrollDown | ScrollUp => {
+                let down = mouse.kind == ScrollDown;
+                if h.detail.contains(point) {
+                    self.scroll = if down {
+                        self.scroll.saturating_add(3)
+                    } else {
+                        self.scroll.saturating_sub(3)
+                    };
+                } else if h.sidebar.contains(point) {
+                    let index = self.order.iter().position(|i| *i == self.current).unwrap();
+                    let n = self.order.len();
+                    self.focus(
+                        self.order[if down {
+                            (index + 1) % n
+                        } else {
+                            (index + n - 1) % n
+                        }],
+                    );
+                } else {
+                    self.navigate(down);
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+}
+
+fn invoke(p: &Project, term: &mut DefaultTerminal, req: Request) -> Result<String> {
+    match &req {
+        Request::Start(name) => {
+            terminal::start(p, name)?;
+            return Ok(format!("{name} activa · Enter para conectar"));
+        }
+        Request::Stop(name) => {
+            terminal::stop(p, name)?;
+            return Ok(format!("{name} cerrada"));
+        }
+        _ => {}
+    }
+    disable_raw_mode()?;
+    crossterm::execute!(
+        io::stdout(),
+        event::DisableBracketedPaste,
+        DisableMouseCapture,
+        LeaveAlternateScreen,
+        crossterm::cursor::Show
+    )?;
+    let result = (|| -> Result<String> {
+        let status = match req {
+            Request::Attach(name) => {
+                terminal::attach(p, &name)?;
+                return Ok("De vuelta en el panel".into());
+            }
+            Request::Script(args) => p.run(&args.iter().map(String::as_str).collect::<Vec<_>>()),
+            Request::Cli(args) => {
+                let mut command = Command::new(std::env::current_exe()?);
+                project::local(&mut command).arg("-C").arg(&p.root);
+                if !matches!(args[0].as_str(), "open" | "new") {
+                    command.args(["--kind", p.kind.label()]);
+                    if let Some(power) = p.power {
+                        use clap::ValueEnum;
+                        command
+                            .arg("--power")
+                            .arg(power.to_possible_value().unwrap().get_name());
+                    }
+                }
+                project::execute(command.args(args))
+            }
+            _ => unreachable!(),
+        };
+        let message = match status {
+            Ok(code) => format!("Salida del harness · {code}"),
+            Err(e) => clean(&format!("{e:#}")),
+        };
+        print!("\n{message}\nPulsa Intro para volver ");
+        io::stdout().flush()?;
+        io::stdin().read_line(&mut String::new())?;
+        Ok(message)
+    })();
+    enable_raw_mode()?;
+    crossterm::execute!(
+        io::stdout(),
+        EnterAlternateScreen,
+        EnableMouseCapture,
+        event::EnableBracketedPaste
+    )?;
+    term.clear()?;
+    result
+}
+
+fn session(term: &mut DefaultTerminal, mut desk: Desk, interval: Duration) -> Result<()> {
+    let mut dirty = true;
+    let mut cursor = 0;
+    loop {
+        let now = Instant::now();
+        let mut busy = desk.views.iter().filter(|v| v.waiting()).count();
+        let mut wait = Duration::from_secs(3);
+        let mut changed = false;
+        // Rotate the first available slot so slow projects cannot starve other views.
+        let first = cursor;
+        let count = desk.views.len();
+        for offset in 0..count {
+            let i = (first + offset) % count;
+            let v = &mut desk.views[i];
+            let was_waiting = v.waiting();
+            changed |= v.tick(now, interval, busy < 2, desk.current == i);
+            if !was_waiting && v.waiting() {
+                cursor = (i + 1) % count;
+                busy += 1;
+            }
+            wait = wait.min(v.wake(now));
+        }
+        if changed {
+            desk.sort();
+            desk.choice = desk.choice.min(desk.count().saturating_sub(1));
             dirty = true;
         }
         if dirty {
-            terminal.draw(|frame| view.draw(frame, p))?;
+            term.draw(|frame| desk.draw(frame))?;
             dirty = false;
         }
-        let wait = if pending.is_some() || view.live {
-            Duration::from_millis(150)
-        } else {
-            Duration::from_secs(1)
-        };
         if !event::poll(wait)? {
             continue;
         }
-        dirty = true;
-        let key = match event::read()? {
+        match event::read()? {
             Event::Resize(_, _) => {
-                view.confirm = None;
-                continue;
+                desk.confirm = None;
+                desk.dragging = false;
+                dirty = true;
             }
-            Event::Key(k) => k,
-            _ => continue,
-        };
-        if key.kind != KeyEventKind::Press {
-            continue;
-        }
-        if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
-            break;
-        }
-        let (width, height) = crossterm::terminal::size()?;
-        if width < 54 || height < 13 {
-            view.confirm = None;
-            if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc) {
-                break;
+            Event::Mouse(mouse) => {
+                dirty = desk.mouse(mouse);
             }
-            continue;
-        }
-        if let Some(args) = view.confirm.take() {
-            if key.code == KeyCode::Char('s') {
-                let values = args.iter().map(String::as_str).collect::<Vec<_>>();
-                invoke(p, terminal, &values)?;
-                next = Instant::now();
-            }
-            continue;
-        }
-        if view.live {
-            if let KeyCode::Char(ch) = key.code {
-                if let Some(page) = Page::key(ch) {
-                    view.monitor.open(p, page, false);
-                    view.scroll = 0;
+            Event::Key(k) if k.kind == KeyEventKind::Press => {
+                if k.code == KeyCode::Char('c') && k.modifiers.contains(KeyModifiers::CONTROL) {
+                    break;
+                }
+                dirty = true;
+                let (width, height) = crossterm::terminal::size()?;
+                if width < 54 || height < 13 {
+                    desk.confirm = None;
+                    if matches!(k.code, KeyCode::Char('q') | KeyCode::Esc) {
+                        break;
+                    }
                     continue;
                 }
-            }
-            if key.code == KeyCode::Char('g') {
-                view.monitor.focus_first(p);
-                continue;
-            }
-            if key.code == KeyCode::Char('r') {
-                if let Some(page) = view.monitor.page {
-                    view.monitor.open(p, page, true);
-                }
-            }
-        }
-        if matches!(
-            key.code,
-            KeyCode::Tab | KeyCode::BackTab | KeyCode::Enter | KeyCode::Char('b')
-        ) {
-            view.monitor.page = None;
-        }
-        match key.code {
-            KeyCode::Char('q') | KeyCode::Esc => break,
-            KeyCode::Char('n') if projects.len() > 1 => {
-                current = (current + 1) % projects.len();
-                let mut next_view = View::new(&projects[current], view.live);
-                next_view.monitor.target = view.monitor.target.clone();
-                view = next_view;
-                terminal.clear()?;
-                pending = None;
-                next = Instant::now();
-            }
-            KeyCode::Up | KeyCode::Char('k') => view.navigate(false),
-            KeyCode::Down | KeyCode::Char('j') => view.navigate(true),
-            KeyCode::Tab | KeyCode::BackTab => {
-                view.actions = !view.actions;
-                view.scroll = 0;
-            }
-            KeyCode::Enter if view.actions => {
-                view.confirm = Some(
-                    view.commands[view.choice]
-                        .1
-                        .iter()
-                        .map(|s| s.to_string())
-                        .collect(),
-                );
-            }
-            KeyCode::Enter => {
-                view.actions = true;
-                view.scroll = 0;
-            }
-            KeyCode::Char('b') if !view.actions => {
-                if let Some(row) = view.rows.get(view.index) {
-                    let key = if p.kind == crate::project::Kind::Roblox {
-                        row["external_id"].as_str().or_else(|| row["name"].as_str())
-                    } else {
-                        row["name"].as_str()
-                    };
-                    if let Some(id) = key.filter(|s| crate::team::id(s).is_ok()) {
-                        let args = match p.kind {
-                            crate::project::Kind::Sdd => vec!["context", id],
-                            crate::project::Kind::Roblox => vec![
-                                "brief",
-                                id,
-                                "--agent",
-                                "codex",
-                                "--role",
-                                "spec",
-                                "--offline",
-                            ],
+                if let Some(req) = desk.confirm.take() {
+                    if k.code == KeyCode::Char('s') && k.modifiers.is_empty() {
+                        let launch = if let Request::Start(name) = &req {
+                            Some(name.clone())
+                        } else {
+                            None
                         };
-                        view.confirm = Some(args.into_iter().map(String::from).collect());
-                    } else {
-                        view.error =
-                            Some("La tarea no tiene un identificador válido para brief".into());
+                        desk.notice = invoke(&desk.current().project, term, req)
+                            .unwrap_or_else(|e| clean(&format!("{e:#}")));
+                        let v = desk.active();
+                        v.next = Instant::now();
+                        if let Some(page) = v.monitor.page {
+                            v.monitor.open(&v.project, page, true);
+                        }
+                        if let Some(name) = launch {
+                            desk.choice = desk
+                                .current()
+                                .monitor
+                                .sessions
+                                .iter()
+                                .filter(|s| s["name"].as_str().is_some_and(|s| s < name.as_str()))
+                                .count();
+                        }
                     }
+                    continue;
                 }
-            }
-            KeyCode::PageDown => view.scroll = view.scroll.saturating_add(4),
-            KeyCode::PageUp => view.scroll = view.scroll.saturating_sub(4),
-            KeyCode::Char('r') => next = Instant::now(),
-            KeyCode::Char('l') => {
-                view.live = !view.live;
-                view.info.clear();
-                let target = view.monitor.target.clone();
-                view.monitor = Monitor::default();
-                view.monitor.target = target;
-                pending = None;
-                next = Instant::now();
+                if !desk.key(k) {
+                    break;
+                }
             }
             _ => {}
         }
@@ -465,10 +695,21 @@ pub fn run(projects: &[Project], live: bool, interval: u64, target: Target) -> R
         io::stdin().is_terminal() && io::stdout().is_terminal(),
         "La TUI requiere una terminal"
     );
-    let mut terminal = ratatui::init();
-    let mut view = View::new(&projects[0], live);
-    view.monitor.target = target;
-    let result = session(&mut terminal, projects, view, interval);
+    ensure!(!projects.is_empty(), "Selecciona un proyecto");
+    let desk = Desk::new(projects, live, target);
+    let mut term = ratatui::init();
+    let result = crossterm::execute!(
+        io::stdout(),
+        EnableMouseCapture,
+        event::EnableBracketedPaste
+    )
+    .map_err(anyhow::Error::from)
+    .and_then(|_| session(&mut term, desk, Duration::from_secs(interval)));
+    let _ = crossterm::execute!(
+        io::stdout(),
+        event::DisableBracketedPaste,
+        DisableMouseCapture
+    );
     ratatui::restore();
     result?;
     Ok(0)
@@ -477,34 +718,100 @@ pub fn run(projects: &[Project], live: bool, interval: u64, target: Target) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::project::Kind;
     use ratatui::{backend::TestBackend, Terminal};
-    use serde_json::json;
+    use std::fs;
+
+    fn example(dir: &std::path::Path, kind: Kind, board: &str) -> Result<Project> {
+        fs::create_dir_all(dir)?;
+        fs::write(dir.join("feature_list.json"), board)?;
+        Ok(Project {
+            root: dir.into(),
+            kind,
+            power: None,
+        })
+    }
 
     #[test]
-    fn narrow_wide_empty_and_navigation() -> Result<()> {
+    fn narrow_wide_navigation_and_alert_focus() -> Result<()> {
         let temp = tempfile::tempdir()?;
-        let p = Project {
-            power: None,
-            root: temp.path().to_owned(),
-            kind: Kind::Roblox,
-        };
-        let mut v = View::new(&p, false);
-        v.navigate(false);
-        for (w, h) in [(20, 5), (60, 16), (110, 30)] {
-            let mut terminal = Terminal::new(TestBackend::new(w, h))?;
-            terminal.draw(|f| v.draw(f, &p))?;
-            v.rows = vec![
-                json!({"name":"uno","status":"done"}),
-                json!({"name":"dos","status":"pending"}),
-            ];
-            v.index = 0;
-            v.navigate(false);
-            assert_eq!(v.index, 1);
-            v.actions = true;
-            terminal.draw(|f| v.draw(f, &p))?;
-            v.actions = false;
+        let first = example(&temp.path().join("app"), Kind::Sdd, "[]")?;
+        let second = example(
+            &temp.path().join("game"),
+            Kind::Roblox,
+            r#"[{"name":"uno","status":"done"},{"name":"dos","status":"blocked","external_id":"L-2"}]"#,
+        )?;
+        let mut desk = Desk::new(&[first, second], false, Target::default());
+        assert_eq!(desk.order, [1, 0]);
+        desk.navigate(true);
+        for (width, height) in [(20, 5), (54, 13), (98, 24), (182, 45)] {
+            let mut term = Terminal::new(TestBackend::new(width, height))?;
+            for mode in [
+                Mode::Help,
+                Mode::Sessions,
+                Mode::Find,
+                Mode::Tasks,
+                Mode::Inbox,
+            ] {
+                desk.switch(mode);
+                term.draw(|frame| desk.draw(frame))?;
+            }
         }
+        desk.activate();
+        assert_eq!(desk.current, 1);
+        assert_eq!(desk.selection(), 1);
+        desk.shortcut('b');
+        assert_eq!(desk.confirm.take().unwrap().label(), "harness brief L-2");
+        desk.navigate(true);
+        assert_eq!(desk.selection(), 0);
+        desk.navigate(false);
+        assert_eq!(desk.selection(), 1);
+        desk.shortcut('l');
+        desk.shortcut('n');
+        assert!(!desk.current().live);
+        desk.shortcut('v');
+        assert!(desk.current().monitor.page.is_none());
+        assert!(!desk.current().monitor.busy());
+        Ok(())
+    }
+
+    #[test]
+    fn forms_use_typed_arguments() {
+        assert_eq!(
+            Input::Goal.args("12 40000").unwrap().label(),
+            "harness goal --done 12 --tokens 40000"
+        );
+        assert_eq!(
+            Input::Role.args("review auto").unwrap().label(),
+            "harness roles clear review"
+        );
+        assert!(Input::Role.args("review --help").is_err());
+        assert!(Input::Shell.args("../tmp").is_err());
+    }
+
+    #[test]
+    fn mouse_split_and_menu_notices() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let p = example(temp.path(), Kind::Roblox, "[]")?;
+        let mut desk = Desk::new(&[p], false, Target::default());
+        let mut term = Terminal::new(TestBackend::new(120, 24))?;
+        term.draw(|frame| desk.draw(frame))?;
+        let ev = |kind, column| MouseEvent {
+            kind,
+            column,
+            row: 6,
+            modifiers: KeyModifiers::NONE,
+        };
+        desk.mouse(ev(
+            MouseEventKind::Down(MouseButton::Left),
+            desk.hit.detail.x,
+        ));
+        desk.mouse(ev(MouseEventKind::Drag(MouseButton::Left), 72));
+        assert_eq!(desk.settings.split, 60);
+        desk.switch(Mode::Find);
+        desk.search = "roles".into();
+        desk.activate();
+        assert!(matches!(desk.confirm, Some(Request::Cli(_))));
+        assert!(!desk.mouse(ev(MouseEventKind::Down(MouseButton::Left), 0)));
         Ok(())
     }
 }
