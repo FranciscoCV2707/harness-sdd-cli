@@ -2,6 +2,9 @@
 
 | Versión | Cambio principal |
 | --- | --- |
+| 1.6.0 | Ratatui multiproyecto con bandeja, reparto, informes y cuotas bajo demanda |
+| 1.5.0 | Eventos de Herdr, recuperación por lectura nueva y foco de bloqueos |
+| 1.4.0 | Supervisión de Herdr por sesión local o perfil remoto |
 | 1.3.0 | Informes de OpenFactory, comparación semanal, cuotas y alertas por umbral |
 | 1.2.0 | Exportación pasiva de trabajo e intervenciones para OpenFactory |
 | 1.1.0 | Resumen multiproyecto, bandeja de intervenciones, reparto por capacidad y controles de cuota |

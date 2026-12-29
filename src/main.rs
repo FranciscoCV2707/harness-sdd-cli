@@ -1,7 +1,9 @@
 mod factory;
+mod herdr;
 mod install;
 mod maintenance;
 mod menu;
+mod monitor;
 mod overview;
 mod project;
 mod routing;
@@ -56,8 +58,13 @@ enum Action {
     Tui {
         #[arg(long)]
         live: bool,
-        #[arg(long, default_value_t = 15, value_parser = clap::value_parser!(u64).range(5..=3600))]
+        #[arg(long, default_value_t = 60, value_parser = clap::value_parser!(u64).range(5..=3600))]
         interval: u64,
+        /// Añadir otro proyecto de confianza. Se puede repetir. Pulsa n para cambiar
+        #[arg(long, value_name = "RUTA", conflicts_with = "machine")]
+        also: Vec<PathBuf>,
+        #[command(flatten)]
+        target: herdr::Target,
     },
     /// Datos de monitorización nativos
     Snapshot,
@@ -67,6 +74,9 @@ enum Action {
     /// OpenFactory. Exportar estado, consultar auditorías y leer consumo
     #[command(subcommand)]
     Factory(factory::Factory),
+    /// Supervisar una sesión local o un perfil SSH de Herdr
+    #[command(subcommand)]
+    Herdr(herdr::Herdr),
     /// Ver qué puede avanzar y qué está bloqueado
     Plan,
     /// Capacidad y política de ejecución
@@ -114,7 +124,10 @@ enum Action {
     /// Distribución propuesta según cuotas, especialidad, dependencias y recursos
     Route,
     /// Intervenciones pendientes, avisos y recibos en el panel nativo
-    Inbox,
+    Inbox {
+        #[command(flatten)]
+        target: herdr::Target,
+    },
     /// Ver los cambios desde un clon local o aplicar la actualización SDD
     Update {
         #[arg(long)]
@@ -171,7 +184,9 @@ fn app(cli: Cli) -> Result<i32> {
         if io::stdin().is_terminal() && io::stdout().is_terminal() {
             Action::Tui {
                 live: false,
-                interval: 15,
+                interval: 60,
+                also: vec![],
+                target: Default::default(),
             }
         } else {
             Action::Board { json: false }
@@ -201,8 +216,24 @@ fn app(cli: Cli) -> Result<i32> {
             return p.run(&["status"]);
         }
         Action::Init(_) => unreachable!(),
-        Action::Tui { live, interval } => return tui::run(&p, live, interval),
+        Action::Tui {
+            live,
+            interval,
+            also,
+            target,
+        } => {
+            let mut projects = vec![p];
+            for path in also {
+                let mut project = Project::find(&path, None)?;
+                project.power = cli.power;
+                if !projects.iter().any(|other| other.root == project.root) {
+                    projects.push(project);
+                }
+            }
+            return tui::run(&projects, live, interval, target);
+        }
         Action::Snapshot => println!("{}", snapshot::fetch(&p)?),
+        Action::Herdr(op) => return herdr::run(&p, op),
         Action::Factory(op) => return factory::run(&p, op),
         Action::Team(t) => return team::run(&p, t),
         Action::Plan => {
@@ -303,13 +334,17 @@ fn app(cli: Cli) -> Result<i32> {
         }
         Action::Projects | Action::Fleet => unreachable!(),
         Action::Route => println!("{}", routing::plan(&p, &snapshot::fetch(&p)?)?),
-        Action::Inbox => println!(
-            "{}",
-            serde_json::json!(overview::inbox(
-                &snapshot::fetch(&p)?,
-                &serde_json::Value::Null
-            ))
-        ),
+        Action::Inbox { target } => {
+            let agents = if target.session.is_some() || target.machine.is_some() {
+                herdr::snapshot(&p, &target)?
+            } else {
+                serde_json::Value::Null
+            };
+            println!(
+                "{}",
+                serde_json::json!(overview::inbox(&snapshot::fetch(&p)?, &agents))
+            );
+        }
         Action::Update { source, apply } => {
             return maintenance::update(&p, &cli.project.join(source), apply)
         }

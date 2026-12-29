@@ -19,12 +19,16 @@ def main():
         (root / "feature_list.json").write_text('[{"name":"faro","status":"pending"}]')
         (root / "init.config.sh").touch()
         (root / "scripts/harness").write_text('touch unexpected\n')
+        second = root / "otro"
+        (second / "tools/rbx").mkdir(parents=True)
+        (second / "harness.py").write_text("open('unexpected', 'w')")
+        (second / "feature_list.json").write_text('[{"name":"cabinas","status":"done"}]')
         pid, master = pty.fork()
         if pid == 0:
             fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", 26, 100, 0, 0))
             os.chdir(root)
             os.environ["TERM"] = "xterm-256color"
-            os.execv(exe, [exe, "tui"])
+            os.execv(exe, [exe, "tui", "--also", str(second)])
 
         def expect(part):
             stop = time.monotonic() + 6
@@ -39,6 +43,10 @@ def main():
 
         done = False
         try:
+            expect(b"faro")
+            os.write(master, b"n")
+            expect(b"cabinas")
+            os.write(master, b"n")
             expect(b"faro")
             os.write(master, b"\t")
             expect(b"Acciones")
@@ -57,6 +65,7 @@ def main():
                 time.sleep(0.02)
             assert done
             assert not (root / "unexpected").exists()
+            assert not (second / "unexpected").exists()
             print("Ratatui PTY OK")
         finally:
             os.close(master)

@@ -51,3 +51,16 @@ jobs:
           checkout_ref sdd AlexisSM377/harness-ssd-template fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7
           checkout_ref roblox FranciscoCV2707/roblox-sdd-harness 1294212ee7ce0515e3ea469af25d2651acd42bf8
           python tests/contracts.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            checkout_ref openfactory AgentlyLabs/OpenFactory 7be3c9f2095957c8a55387253155bcef825470ca
+            python3 tests/factory_live.py target/debug/harness "$RUNNER_TEMP/openfactory/src/cli.mjs"
+          fi
+      - name: Verify Herdr 0.9.5 headless session
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/herdrdev/herdr/releases/download/v0.9.5/herdr-linux-x86_64 -o "$RUNNER_TEMP/herdr"
+          echo "14d9e8bc8b4a9e0118d77c32266f76d461f09b40342eb23752960bd89f59929d  $RUNNER_TEMP/herdr" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/herdr"
+          python3 tests/herdr_live.py target/debug/harness "$RUNNER_TEMP/herdr"

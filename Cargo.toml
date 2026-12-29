@@ -1,6 +1,6 @@
 [package]
 name = "harness-sdd-cli"
-version = "1.3.0"
+version = "1.6.0"
 edition = "2021"
 publish = false
 description = "Una terminal para Harness SDD y Roblox SDD"

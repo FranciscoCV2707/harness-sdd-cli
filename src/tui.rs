@@ -1,4 +1,6 @@
+use crate::herdr::Target;
 use crate::menu::{entries, Entry};
+use crate::monitor::{Monitor, Page};
 use crate::project::{clean, title, Project};
 use crate::snapshot;
 use anyhow::{ensure, Result};
@@ -21,6 +23,7 @@ const BLUE: Color = Color::Rgb(144, 184, 255);
 const GOLD: Color = Color::Rgb(255, 203, 110);
 
 struct View {
+    monitor: Monitor,
     rows: Vec<Value>,
     index: usize,
     commands: Vec<Entry>,
@@ -36,6 +39,7 @@ struct View {
 impl View {
     fn new(p: &Project, live: bool) -> Self {
         let mut view = Self {
+            monitor: Monitor::default(),
             rows: vec![],
             index: 0,
             commands: entries(p.kind),
@@ -88,7 +92,7 @@ impl View {
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Min(6),
-            Constraint::Length(2),
+            Constraint::Length(3),
         ])
         .areas(area);
         let folder = p.root.file_name().unwrap_or_default().to_string_lossy();
@@ -110,6 +114,14 @@ impl View {
                         "● EN VIVO"
                     } else {
                         "○ LOCAL"
+                    },
+                    Style::default().fg(GOLD),
+                ),
+                Span::styled(
+                    if self.live {
+                        format!("  · {} avisos", self.monitor.count())
+                    } else {
+                        String::new()
                     },
                     Style::default().fg(GOLD),
                 ),
@@ -204,10 +216,15 @@ impl View {
                 "Pulsa l para consultar agentes y recursos en un proyecto de confianza.".into(),
             );
         }
+        let mut heading = " Detalle ";
+        if let Some(page) = self.monitor.page {
+            heading = page.title();
+            detail = self.monitor.detail(page);
+        }
         let text = Paragraph::new(detail.join("\n"))
             .block(
                 Block::bordered()
-                    .title(" Detalle ")
+                    .title(heading)
                     .border_style(Style::default().fg(MINT)),
             )
             .scroll((self.scroll, 0))
@@ -216,7 +233,11 @@ impl View {
         let tip = if let Some(args) = &self.confirm {
             format!("s confirmar · Esc cancelar\nEjecutar {}", args.join(" "))
         } else {
-            " Tab tareas/acciones · ↑↓ elegir · Enter abrir\n l en vivo · r refrescar · b encargo · PgUp/PgDn · q salir".to_string()
+            if self.live {
+                " Tab tareas/acciones · n proyecto · l local · q salir\n i avisos · h Herdr · p reparto · r actualizar\n f auditoría · d ritmo · u uso · a consultar cuentas".into()
+            } else {
+                " Tab tareas/acciones · ↑↓ elegir · Enter abrir\n l en vivo · r refrescar · b encargo · n proyecto\n Re/Av Pág detalle · q salir".into()
+            }
         };
         frame.render_widget(Paragraph::new(tip).style(Style::default().fg(GOLD)), foot);
     }
@@ -240,21 +261,33 @@ fn invoke(p: &Project, terminal: &mut DefaultTerminal, args: &[&str]) -> Result<
 
 fn session(
     terminal: &mut DefaultTerminal,
-    p: &Project,
+    projects: &[Project],
     mut view: View,
     interval: u64,
 ) -> Result<()> {
+    let mut current = 0;
     let mut next = Instant::now();
     let mut pending: Option<Receiver<Result<Value>>> = None;
     let mut dirty = true;
     loop {
+        let p = &projects[current];
+        if view.live {
+            dirty |= view.monitor.poll(p);
+        }
         if let Some(rx) = &pending {
             match rx.try_recv() {
                 Ok(value) => {
                     if view.live {
                         view.info = match value {
-                            Ok(v) => snapshot::lines(&v, p.kind),
-                            Err(e) => vec![clean(&e.to_string())],
+                            Ok(v) => {
+                                let lines = snapshot::lines(&v, p.kind);
+                                view.monitor.native(p, v);
+                                lines
+                            }
+                            Err(e) => {
+                                view.monitor.native(p, Value::Null);
+                                vec![clean(&e.to_string())]
+                            }
                         };
                     }
                     pending = None;
@@ -271,6 +304,7 @@ fn session(
         if Instant::now() >= next {
             view.read(p);
             if view.live && pending.is_none() {
+                view.monitor.every_interval();
                 let (tx, rx) = channel();
                 let project = p.clone();
                 std::thread::spawn(move || {
@@ -288,7 +322,7 @@ fn session(
             terminal.draw(|frame| view.draw(frame, p))?;
             dirty = false;
         }
-        let wait = if pending.is_some() {
+        let wait = if pending.is_some() || view.live {
             Duration::from_millis(150)
         } else {
             Duration::from_secs(1)
@@ -327,8 +361,41 @@ fn session(
             }
             continue;
         }
+        if view.live {
+            if let KeyCode::Char(ch) = key.code {
+                if let Some(page) = Page::key(ch) {
+                    view.monitor.open(p, page, false);
+                    view.scroll = 0;
+                    continue;
+                }
+            }
+            if key.code == KeyCode::Char('g') {
+                view.monitor.focus_first(p);
+                continue;
+            }
+            if key.code == KeyCode::Char('r') {
+                if let Some(page) = view.monitor.page {
+                    view.monitor.open(p, page, true);
+                }
+            }
+        }
+        if matches!(
+            key.code,
+            KeyCode::Tab | KeyCode::BackTab | KeyCode::Enter | KeyCode::Char('b')
+        ) {
+            view.monitor.page = None;
+        }
         match key.code {
             KeyCode::Char('q') | KeyCode::Esc => break,
+            KeyCode::Char('n') if projects.len() > 1 => {
+                current = (current + 1) % projects.len();
+                let mut next_view = View::new(&projects[current], view.live);
+                next_view.monitor.target = view.monitor.target.clone();
+                view = next_view;
+                terminal.clear()?;
+                pending = None;
+                next = Instant::now();
+            }
             KeyCode::Up | KeyCode::Char('k') => view.navigate(false),
             KeyCode::Down | KeyCode::Char('j') => view.navigate(true),
             KeyCode::Tab | KeyCode::BackTab => {
@@ -381,6 +448,10 @@ fn session(
             KeyCode::Char('l') => {
                 view.live = !view.live;
                 view.info.clear();
+                let target = view.monitor.target.clone();
+                view.monitor = Monitor::default();
+                view.monitor.target = target;
+                pending = None;
                 next = Instant::now();
             }
             _ => {}
@@ -389,13 +460,15 @@ fn session(
     Ok(())
 }
 
-pub fn run(p: &Project, live: bool, interval: u64) -> Result<i32> {
+pub fn run(projects: &[Project], live: bool, interval: u64, target: Target) -> Result<i32> {
     ensure!(
         io::stdin().is_terminal() && io::stdout().is_terminal(),
         "La TUI requiere una terminal"
     );
     let mut terminal = ratatui::init();
-    let result = session(&mut terminal, p, View::new(p, live), interval);
+    let mut view = View::new(&projects[0], live);
+    view.monitor.target = target;
+    let result = session(&mut terminal, projects, view, interval);
     ratatui::restore();
     result?;
     Ok(0)
