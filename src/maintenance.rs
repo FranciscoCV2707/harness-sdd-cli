@@ -86,7 +86,7 @@ pub fn recover(p: &Project, value: &str, stopped: bool) -> Result<i32> {
     }
 }
 
-pub fn projects(base: &Path) -> Result<i32> {
+pub fn discover(base: &Path) -> Result<Vec<serde_json::Value>> {
     let mut found = vec![];
     for entry in fs::read_dir(base)? {
         let item = entry?;
@@ -101,6 +101,10 @@ pub fn projects(base: &Path) -> Result<i32> {
         }
     }
     found.sort_by_key(|v| v["root"].as_str().unwrap_or_default().to_string());
-    println!("{}", json!(found));
+    Ok(found)
+}
+
+pub fn projects(base: &Path) -> Result<i32> {
+    println!("{}", json!(discover(base)?));
     Ok(0)
 }

@@ -1,7 +1,9 @@
 mod install;
 mod maintenance;
 mod menu;
+mod overview;
 mod project;
+mod routing;
 mod skills;
 mod snapshot;
 mod team;
@@ -103,6 +105,12 @@ enum Action {
     Ci,
     /// Enumerar proyectos instalados en las carpetas hijas de -C
     Projects,
+    /// Resumen JSON de todos los tableros hijos, sin llamar a scripts
+    Fleet,
+    /// Distribución propuesta según cuotas, especialidad, dependencias y recursos
+    Route,
+    /// Intervenciones pendientes, avisos y recibos en el panel nativo
+    Inbox,
     /// Ver los cambios desde un clon local o aplicar la actualización SDD
     Update {
         #[arg(long)]
@@ -149,6 +157,9 @@ fn app(cli: Cli) -> Result<i32> {
     }
     if let Some(Action::Projects) = &cli.command {
         return maintenance::projects(&cli.project);
+    }
+    if let Some(Action::Fleet) = &cli.command {
+        return overview::fleet(&cli.project);
     }
     let mut p = Project::find(&cli.project, cli.kind)?;
     p.power = cli.power;
@@ -285,7 +296,15 @@ fn app(cli: Cli) -> Result<i32> {
                 ],
             )
         }
-        Action::Projects => unreachable!(),
+        Action::Projects | Action::Fleet => unreachable!(),
+        Action::Route => println!("{}", routing::plan(&p, &snapshot::fetch(&p)?)?),
+        Action::Inbox => println!(
+            "{}",
+            serde_json::json!(overview::inbox(
+                &snapshot::fetch(&p)?,
+                &serde_json::Value::Null
+            ))
+        ),
         Action::Update { source, apply } => {
             return maintenance::update(&p, &cli.project.join(source), apply)
         }
@@ -295,7 +314,9 @@ fn app(cli: Cli) -> Result<i32> {
                 p.kind == Kind::Sdd && included,
                 "Reanudar exige SDD y --included tras comprobar el plan"
             );
-            return p.run(&["team", "start", team::id(&id)?]);
+            let id = team::id(&id)?;
+            team::preflight(&p)?;
+            return p.run(&["team", "start", id]);
         }
         Action::Stop { id } => {
             anyhow::ensure!(

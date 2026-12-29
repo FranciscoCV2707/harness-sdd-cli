@@ -181,3 +181,25 @@ fn malformed_snapshot_is_not_success() {
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("incompatible"));
 }
+
+#[test]
+fn fleet_keeps_healthy_boards_if_another_is_broken() {
+    let root = tempfile::tempdir().unwrap();
+    let a = root.path().join("a");
+    let b = root.path().join("b");
+    sdd(&a);
+    roblox(&b);
+    let data = json(harness(root.path(), &["fleet"]));
+    assert_eq!(data[0]["board"]["by_status"]["pending"], 1);
+    assert!(data[1]["error"].is_string());
+    assert!(!a.join("invoked").exists() && !b.join("invoked").exists());
+}
+
+#[test]
+fn confirmation_alone_cannot_start_an_uncovered_crew() {
+    let d = tempfile::tempdir().unwrap();
+    roblox(d.path());
+    let result = harness(d.path(), &["team", "run", "--included"]);
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("cuota"));
+}

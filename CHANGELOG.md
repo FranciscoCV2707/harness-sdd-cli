@@ -2,6 +2,7 @@
 
 | Versión | Cambio principal |
 | --- | --- |
+| 1.1.0 | Resumen multiproyecto, bandeja de intervenciones, reparto por capacidad y controles de cuota |
 | 1.0.0 | Pruebas de integración, CI, documentación y controles de terminal |
 | 0.9.0 | Recuperar sesiones, previsualizar cambios y enumerar proyectos |
 | 0.8.0 | Diagnosticar, comprobar, consultar Git y GitHub Actions |

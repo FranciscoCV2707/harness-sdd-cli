@@ -43,6 +43,19 @@ pub fn id(s: &str) -> Result<&str> {
     Ok(s)
 }
 
+pub fn preflight(p: &Project) -> Result<()> {
+    let data = crate::snapshot::fetch(p)?;
+    let included = |name: &str| crate::routing::eligible(p.kind, &data, name);
+    let ready = match p.kind {
+        Kind::Sdd => ["claude", "codex", "agy", "kilo", "opencode"]
+            .into_iter()
+            .any(included),
+        Kind::Roblox => included("codex") && included("claude"),
+    };
+    ensure!(ready,"Falta cuota incluida vigente. Revisa team quota y declara solo la cobertura ya verificada. Crew requiere Codex y Claude");
+    Ok(())
+}
+
 pub fn run(p: &Project, action: Team) -> Result<i32> {
     use Kind::{Roblox, Sdd};
     match (p.kind, action) {
@@ -97,6 +110,7 @@ pub fn run(p: &Project, action: Team) -> Result<i32> {
         (_, Team::Run { included }) => {
             ensure!(included, "Primero comprueba la cuota, desactiva pagos adicionales y revisa team plan. \
                 Solo si está cubierto, usa team run --included. Se enviará contexto a los clientes elegidos.");
+            preflight(p)?;
             match p.kind {
                 Sdd => p.run(&["team", "run"]),
                 Roblox => p.run(&["crew", "start", "--execute"]),

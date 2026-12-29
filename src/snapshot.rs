@@ -13,14 +13,25 @@ pub fn fetch(p: &Project) -> Result<Value> {
         Kind::Sdd => "status",
         Kind::Roblox => "panel",
     };
-    let mut child = p
-        .command()
-        .args([op, "--json"])
+    let v = query(p.command().args([op, "--json"]), 15)?;
+    ensure!(
+        v["tasks"].is_array() && v["resources"].is_object(),
+        "Panel incompatible"
+    );
+    if p.kind == Kind::Sdd {
+        ensure!(v["schema"] == 1, "Versión de panel SDD desconocida");
+    }
+    Ok(v)
+}
+
+/// Read one bounded JSON response. Never inherit stdin from the terminal.
+pub fn query(cmd: &mut std::process::Command, seconds: u64) -> Result<Value> {
+    let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .context("No se pudo iniciar el diagnóstico")?;
+        .context("No se pudo iniciar la consulta. Comprueba la instalación y el PATH")?;
     let stream = child.stdout.take().context("Salida no disponible")?;
     let (tx, rx) = std::sync::mpsc::channel();
     thread::spawn(move || {
@@ -33,10 +44,10 @@ pub fn fetch(p: &Project) -> Result<Value> {
         if let Some(s) = child.try_wait()? {
             break s;
         }
-        if begin.elapsed() > Duration::from_secs(15) {
+        if begin.elapsed() > Duration::from_secs(seconds) {
             let _ = child.kill();
             let _ = child.wait();
-            bail!("Consulta agotada (15 s)");
+            bail!("Consulta agotada ({seconds} s)");
         }
         thread::sleep(Duration::from_millis(50));
     };
@@ -49,13 +60,6 @@ pub fn fetch(p: &Project) -> Result<Value> {
         .context("Salida incompleta")??;
     ensure!(data.len() as u64 <= LIMIT, "Respuesta mayor de 4 MiB");
     let v: Value = serde_json::from_slice(&data).context("Respuesta JSON inválida")?;
-    ensure!(
-        v["tasks"].is_array() && v["resources"].is_object(),
-        "Panel incompatible"
-    );
-    if p.kind == Kind::Sdd {
-        ensure!(v["schema"] == 1, "Versión de panel SDD desconocida");
-    }
     Ok(v)
 }
 

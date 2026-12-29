@@ -33,6 +33,8 @@ def main():
             run(base, "init", app, "--source", sdd, "--yes")
             assert run(app, "detect", parsed=True)["adapter"] == "sdd"
             assert run(app, "snapshot", parsed=True)["schema"] == 1
+            assert run(app, "route", parsed=True)["advisory"]
+            assert isinstance(run(app, "inbox", parsed=True), list)
             assert "slots" in run(app, "resources", parsed=True)
             run(app, "skills", "verify")
             run(app, "team", "plan")
@@ -46,6 +48,8 @@ def main():
         assert run(game, "detect", parsed=True)["adapter"] == "roblox"
         assert len(run(game, "status", "--json", parsed=True)) == 3
         assert run(game, "snapshot", parsed=True)["total"] == 3
+        assert run(game, "route", parsed=True)["advisory"]
+        assert isinstance(run(game, "inbox", parsed=True), list)
         assert "profile" in run(game, "resources", parsed=True)
         run(game, "skills", "audit", parsed=True)
         run(game, "plan", parsed=True)
