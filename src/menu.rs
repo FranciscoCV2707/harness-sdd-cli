@@ -18,6 +18,8 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Auditar contexto", &["skills", "audit"]));
             sections.push(("Verificar skills", &["skills", "verify"]));
             sections.push(("Revisar copias", &["skills", "sync-clients", "--check"]));
+            sections.push(("Cuotas declaradas", &["team", "quota"]));
+            sections.push(("Estado de OmniRoute", &["omniroute"]));
             // sdd
         }
         Kind::Roblox => {
@@ -30,6 +32,9 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Medición anterior", &["perf", "report"]));
             sections.push(("Catálogo de guías", &["skills", "--list", "--offline"]));
             sections.push(("Auditar guías", &["skills", "--audit", "--offline"]));
+            sections.push(("Cuotas del equipo", &["team", "quota", "--json"]));
+            sections.push(("Presupuesto externo", &["budget", "status"]));
+            sections.push(("Estado MCP", &["mcp", "status"]));
             // rbx
         }
     }

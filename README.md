@@ -12,3 +12,5 @@ Usa `harness team doctor`, `team quota`, `team plan` y `team status`. Solo `team
 `harness resources` muestra la política nativa. Usa `--power eco` para una orden. `profile` consulta el ajuste persistente, que en SDD se refiere al rigor de las pruebas.
 
 `harness skills search audio` busca en local. `skills list`, `skills verify` y `skills audit` delegan al adaptador. La instalación en SDD requiere una revisión explícita.
+
+`harness usage` muestra recibos y cuotas. En Roblox, `harness budget` muestra el presupuesto de integraciones y `harness no-extras --cents 0` fija ambos límites a cero. No modifica las suscripciones.

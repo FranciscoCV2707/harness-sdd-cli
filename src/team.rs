@@ -12,6 +12,15 @@ pub enum Team {
     Plan { id: Option<String> },
     /// Disponibilidad local declarada, sin modificar la cuenta
     Quota,
+    /// Declarar manualmente disponibilidad ya verificada
+    Declare {
+        #[arg(value_parser = ["codex", "claude", "opencode", "kilo", "agy", "antigravity"])]
+        client: String,
+        #[arg(value_parser = clap::value_parser!(u16).range(1..=1440))]
+        minutes: u16,
+        #[arg(long)]
+        exhausted: bool,
+    },
     /// Propuesta de equipo. En Roblox es una simulación
     Propose,
     /// Iniciar con suscripciones ya verificadas por el titular
@@ -43,6 +52,15 @@ pub fn run(p: &Project, action: Team) -> Result<i32> {
         (Roblox, Team::Plan { id: None }) => p.run(&["crew", "start"]),
         (Sdd, Team::Quota) => p.run(&["team", "quota"]),
         (Roblox, Team::Quota) => p.run(&["team", "quota", "--json"]),
+        (_, Team::Declare { client, minutes, exhausted }) => {
+            let state = if exhausted { "exhausted" } else { "included" };
+            let time = minutes.to_string();
+            match p.kind {
+                Sdd if exhausted => p.run(&["team", "quota", id(&client)?, state]),
+                Sdd => p.run(&["team", "quota", id(&client)?, state, &time]),
+                Roblox => p.run(&["team", "quota", "--agent", id(&client)?, "--state", state, "--minutes", &time]),
+            }
+        }
         (Sdd, Team::Propose) => p.run(&["team", "propose"]),
         (Roblox, Team::Propose) => p.run(&["crew", "start"]),
         (_, Team::Run { included }) => {

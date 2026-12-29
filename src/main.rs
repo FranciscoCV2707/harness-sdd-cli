@@ -65,6 +65,16 @@ enum Action {
     /// Catálogo, búsqueda local e integridad
     #[command(subcommand)]
     Skills(skills::Skills),
+    /// Consumo registrado y reservas. Sin consulta a proveedores
+    Budget,
+    /// Roblox. Fijar en cero el tope de gastos externos adicionales
+    NoExtras {
+        /// Tope mensual total, en centavos de USD, incluyendo suscripciones
+        #[arg(long)]
+        cents: u32,
+    },
+    /// Resumen de tokens de agentes
+    Usage,
     // commands
 }
 
@@ -122,6 +132,18 @@ fn app(cli: Cli) -> Result<i32> {
             _ => anyhow::bail!("Perfil desconocido para este proyecto. Consulta harness profile"),
         },
         Action::Skills(op) => return skills::run(&p, op),
+        Action::Budget if p.kind == Kind::Roblox => return p.run(&["budget", "status"]),
+        Action::NoExtras { cents } => {
+            anyhow::ensure!(p.kind == Kind::Roblox, "Solo se aplica al presupuesto externo de Roblox");
+            return p.run(&["budget", "configure", "--cents", &cents.to_string(), "--extras", "0"]);
+        }
+        Action::Budget | Action::Usage => {
+            let data = snapshot::fetch(&p)?;
+            println!("{}", serde_json::json!({
+                "billing":data["billing"], "subscriptions":data["subscriptions"],
+                "agents":data["agents"], "warnings": data["warnings"]
+            }));
+        }
         // dispatch
     }
     Ok(0)

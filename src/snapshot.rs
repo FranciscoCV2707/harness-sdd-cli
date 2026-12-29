@@ -75,7 +75,30 @@ pub fn lines(v: &Value, kind: Kind) -> Vec<String> {
                 field(&v["plan"]["percent"])));
         }
     }
-    // detail
+    let bill = &v["billing"];
+    if bill.is_object() {
+        out.push(format!("Tokens confirmados {} · reservados {}", field(&bill["confirmed_tokens"]), field(&bill["reserved_tokens"])));
+        out.push(format!("Recibos pendientes {} · confirmados {}", field(&bill["pending"]), field(&bill["confirmed"])));
+        if let Some(micro) = bill["billed_micro_usd"].as_u64() {
+            out.push(format!("Acreditado USD {:.6} · completo {}", micro as f64 / 1_000_000.0, field(&bill["complete"])));
+        }
+    } else {
+        out.push("Sin datos de facturación".to_string());
+    }
+    if let Some(clients) = v["subscriptions"].as_object() {
+        for (name, item) in clients {
+            let observed = item["windows"].as_array().into_iter().flatten()
+                .map(|w| format!("{}% en {} min", field(&w["remaining_percent"]), field(&w["minutes"])))
+                .collect::<Vec<_>>().join(" · ");
+            let limit = if observed.is_empty() { "sin lectura".to_owned() } else { observed };
+            let marker = if item["blocked"] == true { " · bloqueada" } else { "" };
+            out.push(format!("{} · declarada {} · {}{}", clean(name), field(&item["declared"]), limit, marker));
+        }
+    }
+    for item in v["agents"].as_array().into_iter().flatten() {
+        out.push(format!("{} · {} · {} · restante {}%", field(&item["agent"]), field(&item["state"]),
+            field(&item["source"]), field(&item["left"])));
+    }
     for task in v["tasks"].as_array().into_iter().flatten() {
         if task["agent"] != "-" {
             let key = if kind == Kind::Sdd { "status" } else { "state" };
