@@ -1,4 +1,5 @@
 mod project;
+mod install;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -32,10 +33,15 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
+    /// Instalar una plantilla de confianza desde un clon local
+    Init(install::Install),
     // commands
 }
 
 fn app(cli: Cli) -> Result<i32> {
+    if let Some(Action::Init(opt)) = &cli.command {
+        return install::run(&cli.project, cli.kind, opt);
+    }
     // preflight
     let p = Project::find(&cli.project, cli.kind)?;
     let command = cli.command.unwrap_or(Action::Board { json: false });
@@ -58,6 +64,7 @@ fn app(cli: Cli) -> Result<i32> {
             }
             return p.run(&["status"]);
         }
+        Action::Init(_) => unreachable!(),
         // dispatch
     }
     Ok(0)

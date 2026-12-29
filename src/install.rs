@@ -1,0 +1,134 @@
+use crate::project::{execute, local, Kind, Project};
+use anyhow::{bail, ensure, Context, Result};
+use clap::Args;
+use std::fs;
+use std::io::{self, IsTerminal, Write};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Args)]
+pub struct Install {
+    /// Directorio de destino. Para Roblox, debe ser nuevo
+    pub destination: PathBuf,
+    /// Clon local de harness-ssd-template o roblox-sdd-harness
+    #[arg(long)]
+    pub source: PathBuf,
+    /// Nombre del proyecto. Por defecto se usa el nombre del directorio
+    #[arg(long)]
+    name: Option<String>,
+    /// Plan JSON de Roblox en lugar del borrador
+    #[arg(long, conflicts_with = "name")]
+    plan: Option<PathBuf>,
+    /// Mostrar los pasos sin escribir
+    #[arg(long)]
+    dry_run: bool,
+    /// Aceptar instalación sin diálogos
+    #[arg(long)]
+    yes: bool,
+}
+
+pub fn confirm(question: &str) -> Result<bool> {
+    ensure!(io::stdin().is_terminal() && io::stderr().is_terminal(),
+        "Hace falta confirmación interactiva o autorización explícita");
+    eprint!("{question} [s/N] ");
+    io::stderr().flush()?;
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer)?;
+    Ok(matches!(answer.trim().to_lowercase().as_str(), "s" | "sí" | "si" | "yes" | "y"))
+}
+
+fn valid_name(s: &str) -> bool {
+    s.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+}
+
+pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
+    let src = base.join(&opt.source).canonicalize().context("Falta el clon de origen")?;
+    let kind = if src.join("harness.py").is_file() && src.join("tools/rbx").is_dir() {
+        Kind::Roblox
+    } else if src.join("apply-template.sh").is_file() && src.join("template").is_dir() {
+        Kind::Sdd
+    } else {
+        bail!("Se esperaba la raíz del clon de una de las dos plantillas");
+    };
+    ensure!(requested.is_none() || requested == Some(kind), "Origen y adaptador no coinciden");
+    let raw = base.canonicalize()?.join(&opt.destination);
+    let dst = if raw.exists() {
+        raw.canonicalize()?
+    } else {
+        let parent = raw.parent().context("Falta la carpeta padre")?.canonicalize()?;
+        parent.join(raw.file_name().context("Nombre de destino vacío")?)
+    };
+    ensure!(!dst.starts_with(&src) && !src.starts_with(&dst), "Separa origen y destino");
+    let name = opt.name.as_deref().or_else(|| dst.file_name()?.to_str()).context("Indica --name")?;
+    ensure!(!name.is_empty() && !name.starts_with('-') && !name.chars().any(char::is_control), "Nombre inválido");
+    let mut cmd;
+    let mut init_git = false;
+    match kind {
+        Kind::Roblox => {
+            ensure!(!dst.try_exists()?, "Roblox necesita un directorio nuevo");
+            cmd = Project::find(&src, Some(kind))?.command();
+            cmd.arg("new").arg(&dst);
+            if let Some(plan) = &opt.plan {
+                cmd.arg("--plan").arg(base.join(plan).canonicalize()?);
+            } else {
+                cmd.arg("--name").arg(name);
+            }
+        }
+        Kind::Sdd => {
+            ensure!(opt.plan.is_none(), "--plan es exclusivo de Roblox");
+            ensure!(valid_name(name), "Usa --name con letras ASCII, dígitos, punto, guion o guion bajo");
+            ensure!(!dst.exists() || dst.is_dir(), "El destino no es una carpeta");
+            ensure!(!dst.join("scripts/harness").exists() && !dst.join("harness.py").exists(),
+                "Ya existe un harness. Usa update para consultar la actualización");
+            init_git = !dst.join(".git").exists();
+            cmd = Command::new("bash");
+            local(&mut cmd).current_dir(&src).arg("apply-template.sh");
+            if !opt.yes {
+                cmd.arg("--preguntar");
+            }
+            cmd.arg(&dst).arg(name);
+        }
+    }
+    println!("{} · {} → {}", kind.label(), src.display(), dst.display());
+    if init_git {
+        println!("Se inicializará Git en el destino.");
+    }
+    println!("Orden: {:?} {:?}", cmd.get_program(), cmd.get_args().collect::<Vec<_>>());
+    if opt.dry_run || (!opt.yes && !confirm("¿Instalar desde esta copia de confianza?")?) {
+        return Ok(0);
+    }
+    if init_git {
+        fs::create_dir_all(&dst)?;
+        let mut git = Command::new("git");
+        local(&mut git).current_dir(&dst).args(["init", "-b", "main"]);
+        let code = execute(&mut git)?;
+        if code != 0 {
+            return Ok(code);
+        }
+    }
+    let code = execute(&mut cmd)?;
+    if code == 0 {
+        println!("Entra en {} y ejecuta harness doctor.", dst.display());
+        if kind == Kind::Sdd {
+            println!("Si ya hay historial, crea una rama de trabajo antes de confirmar la instalación. \
+                En un repo nuevo revisa el primer commit antes de crear la rama. Activa hooks y revisa setup.");
+        } else {
+            println!("Revisa el diseño con harness plan. La instalación de herramientas se solicita por separado.");
+        }
+    }
+    Ok(code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identifiers_for_template() {
+        assert!(valid_name("web-v2.1_ok"));
+        for value in ["-f", "", "$(date)", "x\"y", "a/b", "..", "x\ny"] {
+            assert!(!valid_name(value));
+        }
+    }
+}
