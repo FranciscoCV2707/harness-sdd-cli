@@ -54,12 +54,14 @@ jobs:
       - name: Test per-user installer and verify corrupted asset rejection
         run: python tests/package.py debug test-dist
       - name: Build release
-        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.0.0')
+        if: >-
+          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.0.0')
         run: |
           cargo build --release --locked --bin harness
           python tests/package.py release dist
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.0.0')
+        if: >-
+          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.0.0')
         with:
           name: harness-${{ matrix.os }}
           path: dist/*
@@ -67,7 +69,8 @@ jobs:
           retention-days: 1
   release:
     needs: test
-    if: github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.0.0')
+    if: >-
+      github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.0.0')
     runs-on: ubuntu-latest
     permissions:
       contents: write
