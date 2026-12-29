@@ -14,3 +14,5 @@ Usa `harness team doctor`, `team quota`, `team plan` y `team status`. Solo `team
 `harness skills search audio` busca en local. `skills list`, `skills verify` y `skills audit` delegan al adaptador. La instalación en SDD requiere una revisión explícita.
 
 `harness usage` muestra recibos y cuotas. En Roblox, `harness budget` muestra el presupuesto de integraciones y `harness no-extras --cents 0` fija ambos límites a cero. No modifica las suscripciones.
+
+`harness doctor`, `check`, `check --fresh` y `report` ejecutan los controles nativos. `git` y `ci` consultan Git y GitHub CLI. `publish` delega en el flujo interactivo de SDD sin empujar cambios.

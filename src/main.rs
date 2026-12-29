@@ -75,7 +75,34 @@ enum Action {
     },
     /// Resumen de tokens de agentes
     Usage,
+    /// Comprobar herramientas y requisitos del entorno
+    Doctor,
+    /// Configuración guiada SDD o descarga comprobada de herramientas Roblox
+    Setup,
+    /// Verificación normal o completa
+    Check {
+        #[arg(long)]
+        fresh: bool,
+    },
+    /// Historial de pruebas en SDD o de rendimiento en Roblox
+    Report,
+    /// Activar protecciones Git de la plantilla SDD
+    Hooks,
+    /// Pasar a la rama de trabajo SDD
+    Branch { name: Option<String> },
+    /// Integrar SDD localmente después de pruebas y aprobación humana
+    Publish,
+    /// Ver la rama y los archivos modificados
+    Git,
+    /// Consultar las últimas cinco ejecuciones de Actions mediante gh
+    Ci,
     // commands
+}
+
+fn local_tool(p: &Project, program: &str, args: &[&str]) -> Result<i32> {
+    let mut cmd = std::process::Command::new(program);
+    project::local(&mut cmd).current_dir(&p.root).args(args);
+    project::execute(&mut cmd)
 }
 
 fn app(cli: Cli) -> Result<i32> {
@@ -144,6 +171,29 @@ fn app(cli: Cli) -> Result<i32> {
                 "agents":data["agents"], "warnings": data["warnings"]
             }));
         }
+        Action::Doctor => return match p.kind {
+            Kind::Sdd => p.run(&["doctor"]),
+            Kind::Roblox => p.run(&["doctor", "--profile", "all", "--json"]),
+        },
+        Action::Setup => return p.run(&["setup"]),
+        Action::Check { fresh } => return match (p.kind, fresh) {
+            (Kind::Sdd, true) => p.run(&["check", "--fresh"]),
+            (Kind::Roblox, true) => p.run(&["verify"]),
+            (_, false) => p.run(&["check"]),
+        },
+        Action::Report => return match p.kind {
+            Kind::Sdd => p.run(&["report"]),
+            Kind::Roblox => p.run(&["perf", "history"]),
+        },
+        Action::Hooks | Action::Publish | Action::Branch { .. } if p.kind != Kind::Sdd =>
+            anyhow::bail!("Esta operación es propia de la plantilla SDD"),
+        Action::Hooks => return p.run(&["hooks"]),
+        Action::Publish => return p.run(&["publish"]),
+        Action::Branch { name: None } => return p.run(&["branch"]),
+        Action::Branch { name: Some(name) } => return p.run(&["branch", team::id(&name)?]),
+        Action::Git => return local_tool(&p, "git", &["status", "--short", "--branch"]),
+        Action::Ci => return local_tool(&p, "gh", &["run", "list", "--limit", "5", "--json",
+            "headBranch,headSha,displayTitle,status,conclusion,url"]),
         // dispatch
     }
     Ok(0)

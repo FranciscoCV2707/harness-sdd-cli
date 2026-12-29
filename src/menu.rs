@@ -20,6 +20,12 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Revisar copias", &["skills", "sync-clients", "--check"]));
             sections.push(("Cuotas declaradas", &["team", "quota"]));
             sections.push(("Estado de OmniRoute", &["omniroute"]));
+            sections.push(("Diagnóstico completo", &["doctor"]));
+            sections.push(("Comprobar entrega", &["check", "--delivery"]));
+            sections.push(("Verificación completa", &["check", "--fresh"]));
+            sections.push(("Informe de pruebas", &["report"]));
+            sections.push(("Rama de trabajo", &["branch"]));
+            sections.push(("Integrar localmente", &["publish"]));
             // sdd
         }
         Kind::Roblox => {
@@ -35,6 +41,11 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Cuotas del equipo", &["team", "quota", "--json"]));
             sections.push(("Presupuesto externo", &["budget", "status"]));
             sections.push(("Estado MCP", &["mcp", "status"]));
+            sections.push(("Diagnóstico completo", &["doctor", "--profile", "all", "--json"]));
+            sections.push(("Comprobación rápida", &["quick", "--json"]));
+            sections.push(("Verificación completa", &["verify"]));
+            sections.push(("Compilar juego", &["build"]));
+            sections.push(("Generar panel HTML", &["panel", "--html"]));
             // rbx
         }
     }
