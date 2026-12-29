@@ -7,10 +7,18 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
     match kind {
         Kind::Sdd => {
             sections.push(("Contexto del proyecto", &["context"]));
+            sections.push(("Diagnóstico de agentes", &["team", "doctor"]));
+            sections.push(("Plan y dependencias", &["team", "plan"]));
+            sections.push(("Estado de Herdr", &["team", "status"]));
+            sections.push(("Preparar equipo", &["team", "propose"]));
             // sdd
         }
         Kind::Roblox => {
             sections.push(("Revisar diseño", &["plan", "check"]));
+            sections.push(("Diagnóstico de agentes", &["crew", "doctor"]));
+            sections.push(("Simular reparto", &["crew", "start"]));
+            sections.push(("Reservas de Herdr", &["crew", "status"]));
+            sections.push(("Cola y bloqueos", &["queue", "show"]));
             // rbx
         }
     }

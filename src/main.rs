@@ -1,4 +1,5 @@
 mod project;
+mod team;
 mod install;
 mod tui;
 mod snapshot;
@@ -48,6 +49,11 @@ enum Action {
     },
     /// Datos de monitorización nativos
     Snapshot,
+    /// Herdr, coordinación y disponibilidad
+    #[command(subcommand)]
+    Team(team::Team),
+    /// Ver qué puede avanzar y qué está bloqueado
+    Plan,
     // commands
 }
 
@@ -86,6 +92,11 @@ fn app(cli: Cli) -> Result<i32> {
         Action::Init(_) => unreachable!(),
         Action::Tui { live, interval } => return tui::run(&p, live, interval),
         Action::Snapshot => println!("{}", snapshot::fetch(&p)?),
+        Action::Team(t) => return team::run(&p, t),
+        Action::Plan => return match p.kind {
+            Kind::Sdd => p.run(&["team", "plan"]),
+            Kind::Roblox => p.run(&["plan", "check", "--json"]),
+        },
         // dispatch
     }
     Ok(0)

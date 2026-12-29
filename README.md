@@ -6,3 +6,5 @@ Solo usa comandos de proyecto en copias de confianza. `detect` y `board` no ejec
 Para instalar desde un clon de confianza usa `harness init ../demo --source ./harness-ssd-template --dry-run` y revisa el destino. Quita `--dry-run` para continuar.
 Abre `harness tui` para navegar tareas y acciones. Pulsa `l` para activar las lecturas nativas, `q` para salir.
 Usa `cargo test` para las pruebas locales.
+
+Usa `harness team doctor`, `team quota`, `team plan` y `team status`. Solo `team run --included` inicia agentes. Verifica antes las suscripciones y desactiva las recargas.
