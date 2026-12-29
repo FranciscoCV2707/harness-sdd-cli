@@ -1,38 +1,153 @@
-# Harness SDD CLI 2.0.0
+# Harness SDD CLI 3.0.0
 
-Un ejecutable en Rust para consultar tareas, revisar recursos y operar desde una terminal proyectos de [Harness SDD](https://github.com/AlexisSM377/harness-ssd-template) y [Roblox SDD](https://github.com/FranciscoCV2707/roblox-sdd-harness). Incluye una interfaz de teclado con Ratatui y una CLI para scripts. Puedes conectar [Herdr](https://github.com/herdrdev/herdr) para supervisar agentes y [OpenFactory](https://github.com/AgentlyLabs/OpenFactory) para consultar métricas y auditorías. Ambos son opcionales.
+Abre `harness` para crear un proyecto, retomar uno reciente o ver varias tareas en la misma terminal. Funciona con [Harness SDD](https://github.com/AlexisSM377/harness-ssd-template) y [Roblox SDD Harness](https://github.com/FranciscoCV2707/roblox-sdd-harness). La CLI y el panel de Ratatui están escritos en Rust. **Puedes usarlos sin instalar OpenFactory ni Herdr y sin abrir una cuenta de IA.**
 
-**Empieza con `harness` dentro de un proyecto instalado.** La pantalla inicial solo lee el tablero local. En una tubería, el mismo comando imprime un resumen y termina. Para un editor o una automatización usa `harness board --json`.
+## Instalar en Windows
 
-## Instalación
+**La forma más rápida** es descargar [harness-windows-x86_64.exe](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.0.0/harness-windows-x86_64.exe) y abrirlo. Para llamarlo como `harness` desde cualquier carpeta, ejecuta estas líneas en PowerShell. Puedes [revisar el instalador](install.ps1) antes de ejecutarlo.
 
-Usa la versión estable actual de Rust con Cargo. Para instalar la CLI directamente desde GitHub ejecuta el siguiente comando.
-
-```sh
-cargo install --git https://github.com/FranciscoCV2707/harness-sdd-cli.git --branch main --locked -j 2
-```
-
-Para compilar desde una copia local y comprobar las pruebas usa estos comandos.
-
-```sh
-cargo test --locked --all-targets
-cargo install --locked --path .
+```powershell
+$script = Invoke-RestMethod https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.0.0/install.ps1
+& ([scriptblock]::Create($script))
 harness --version
-harness --help
+harness
 ```
 
-La primera compilación descarga dependencias de crates.io. El ejecutable se instala en el directorio de binarios de Cargo. Si otro programa ya se llama `harness`, prueba primero `cargo run -- --help` y revisa el PATH. Para un equipo con poca RAM limita la compilación con `cargo install --locked --path . -j 2`.
+El instalador descarga la última versión publicada, comprueba SHA-256 y prueba el binario antes de reemplazarlo. Se instala en `%LOCALAPPDATA%\HarnessSDD\bin` y añade esa carpeta al PATH del usuario. No requiere administrador ni compilador. Si tenías otro programa llamado `harness`, revisa `Get-Command harness -All` y vuelve a abrir la terminal.
 
-| Entorno | Dependencias del proyecto |
+Para Roblox puedes usar Windows nativo con Python 3.10 o posterior disponible como `python`. Para ejecutar los scripts de la plantilla SDD general en Windows, usa **WSL2** e instala el binario Linux dentro de WSL. La CLI permite leer tableros locales sin los intérpretes del proyecto. Para las terminales persistentes usa Windows 10 con ConPTY o Windows 11.
+
+## Instalar en Linux, WSL2 y macOS
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.0.0/install.sh -o install-harness.sh
+sh install-harness.sh
+export PATH="$HOME/.local/bin:$PATH"
+harness --version
+harness
+```
+
+Si tu terminal no incluye `~/.local/bin`, guarda la línea `export` en `~/.bashrc` o `~/.zshrc`. El instalador selecciona Linux x86-64, macOS Intel o macOS Apple Silicon y comprueba el archivo con SHA-256. En macOS el binario se distribuye sin notarización de Apple. También puedes descargar los [ejecutables y sus sumas de verificación](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/tag/v3.0.0).
+
+- Para actualizar el binario de usuario ejecuta `harness upgrade --apply`. Sin `--apply` solo muestra información. No hay actualizaciones automáticas.
+- Para fijar la versión, define `HARNESS_VERSION=v3.0.0` antes de ejecutar el instalador. `HARNESS_BIN_DIR` acepta una ruta absoluta alternativa. Para instalar sin conexión, coloca el binario y su `.sha256` en un directorio de confianza e indica la ruta en `HARNESS_OFFLINE_DIR`.
+- Para compilar desde el código fuente usa Rust estable reciente, 1.101 o posterior en Windows. Ejecuta `cargo install --git https://github.com/FranciscoCV2707/harness-sdd-cli.git --tag v3.0.0 --locked -j 2`.
+- La instalación del ejecutable es independiente de las herramientas de cada proyecto. La plantilla general usa Bash, Git y Python 3.9+. Para Roblox en Unix se usa `python3`. `harness doctor` identifica requisitos adicionales. Revisa `harness setup` antes de descargar herramientas.
+
+## Crear o abrir un proyecto
+
+Desde una carpeta vacía, escribe `harness`. Elige con el ratón o las flechas y pulsa Intro. Dentro de un proyecto se abre su tablero. `harness home` vuelve al selector desde cualquier carpeta. Si la salida está redirigida, `harness` dentro de un proyecto imprime un resumen de las tareas y termina.
+
+```sh
+harness new Faro --stack roblox
+harness new MiApp --stack rust
+harness open ./Faro
+harness open --all
+```
+
+`new` muestra el destino y pide autorización antes de descargar y ejecutar una plantilla fijada a un commit. Requiere Git para descargarla. Para usar tu propio clon, añade `--source RUTA`. `--yes` acepta la operación y evita abrir la TUI. Elige una carpeta **nueva** con un directorio padre existente. Si ya tienes una aplicación sin harness, guarda tus cambios y usa `harness new MiApp --import` para aplicar SDD en esa carpeta. `open` solo abre proyectos que ya tienen un harness.
+
+| Opción de `--stack` | Resultado |
 | --- | --- |
-| SDD general | Bash, Python 3.9+, Git y el harness instalado. Linux, macOS o WSL2 |
-| Roblox | Python 3.10+ y el repositorio o juego generado. En Windows usa `python` y en Unix `python3` |
-| Pruebas de juego | Según el proyecto se necesitan Rojo, Luau, Lune u otras herramientas de `harness setup` |
-| GitHub y agentes | GitHub CLI para `ci`. Herdr y clientes configurados para rondas reales |
+| `roblox` | Juego con borrador. Admite `--plan archivo.json` para importar un plan |
+| `web` | Lista de tareas con HTML, CSS, JavaScript y almacenamiento local |
+| `mobile` | Aplicación web progresiva con manifiesto y caché para uso sin conexión |
+| `desktop` | Aplicación de escritorio con Python y Tkinter |
+| `rust` | Contador de texto con Cargo sin dependencias de terceros |
+| `custom` | Plantilla SDD general sin aplicación de ejemplo |
 
-Instala la CLI **dentro de WSL2** si la usarás con SDD desde Windows. El adaptador Roblox admite Windows nativo. No hace falta instalar el otro harness.
+Las cuatro aplicaciones de ejemplo incluyen `app/` y `ARRANQUE.md` con sus pruebas. Ejecútalas según la guía y configura los informes en `init.config.sh` si quieres que el harness las incluya en su verificación. Roblox tiene su propio generador y su propio plan.
 
-## Primer proyecto
+## Trabajar en varios proyectos
+
+```sh
+harness -C ./Faro tui --also ./MiApp
+harness -C ./Faro tui --also ./MiApp --live --interval 60
+harness -C ./Faro diff
+harness -C ./Faro inbox
+harness -C ./Faro route --native
+```
+
+El panel abre en modo local. Revisa los metadatos de cada tablero cada tres segundos y redibuja al recibir cambios o interacción. `--also` acepta varias rutas relativas a la carpeta donde ejecutaste la CLI. `--live` autoriza leer los paneles de **todos los proyectos indicados** mediante sus scripts. Con `l` activas solo el seleccionado. Se permiten dos consultas simultáneas de panel, con tope de 15 segundos y 4 MiB por lectura. El intervalo se puede ajustar de 5 a 3600 segundos.
+
+| Tecla o gesto | Acción |
+| --- | --- |
+| `Ctrl+K`, `Tab`, `?` | Buscar una acción, recorrer el menú o consultar la ayuda |
+| `↑` `↓`, `j` `k`, Intro, Esc | Seleccionar, abrir o volver. `s` confirma una orden pendiente |
+| `n` o clic | Cambiar de proyecto |
+| `o`, `z`, `m` | Alternar prioridad o nombre, ocultar la barra lateral, cambiar tema |
+| `[` `]` o arrastrar el separador | Cambiar el ancho de los paneles |
+| `i`, Intro, `x` | Ver incidencias de todos los proyectos, ir a la tarea o descartar el aviso hasta que se resuelva |
+| `l`, `r` | Activar lecturas en vivo de un proyecto de confianza o actualizar |
+| `f`, `v` | Con `l` activo, auditar o revisar diferencias Git preparadas y sin preparar |
+| `h`, `a`, `p` | Con `l` activo, revisar agentes, cuotas y reparto |
+| `u` o `d`, `G`, `y` | Consumo y ritmo, configurar metas e historial nocturno |
+| `e`, `R`, `b` | Preferencias de rol, preparar un relevo, consultar el encargo seleccionado |
+| `t`, `+`, Intro, `x` | Ver terminales, crear, conectar o cerrar la seleccionada con confirmación |
+| Re Pág, Av Pág, rueda | Desplazar el detalle |
+| `q` o `Ctrl+C` | Salir del panel |
+
+La bandeja agrupa avisos repetidos, prioriza bloqueos y distingue tareas en curso de cierres recientes. Una tarea en curso sin cambios en el tablero durante 15 minutos observados genera una señal de revisión. Las pausas largas de la aplicación se descuentan. El silencio no cancela ni reenvía trabajos.
+
+Se conservan hasta 24 proyectos recientes. Usa `harness config` para ver las rutas, los roles y las metas. La configuración visual corresponde al primer proyecto del panel y se guarda al cambiarla en `tui.json` dentro de su directorio de estado. Puedes editar el objeto `keys`, por ejemplo `{"N":"n","T":"t"}`, para añadir atajos de navegación en mayúsculas. `G` y `R` están reservadas. La confianza de `--live` nunca se guarda.
+
+## Terminales que sobreviven al cierre del panel
+
+```sh
+harness terminal start pruebas
+harness terminal list
+harness terminal attach pruebas
+```
+
+La consola abre en la raíz del proyecto. Usa `Ctrl+]` o `Ctrl+5` para separarte. Vuelve a conectarte con `attach` o entra con `t` desde la TUI. Para terminar la consola escribe `exit` dentro de ella o ejecuta `harness terminal stop pruebas`. Cerrar la sesión puede interrumpir el trabajo en primer plano.
+
+El supervisor usa una pseudoterminal local y una conexión autenticada a `127.0.0.1`. Admite un cliente interactivo por consola. El contenido de la pantalla permanece en memoria, con historial limitado. Usa `cmd.exe` en Windows y `/bin/sh` en Unix. Los procesos conservan tus permisos. El trabajo se mantiene mientras sobreviva el supervisor en la misma máquina, incluso al cerrar la TUI. Reiniciar el equipo termina las sesiones.
+
+## Auditoría, metas y reparto
+
+```sh
+harness audit
+harness goal --done 8 --tokens 50000
+harness stats
+harness roles set implement codex
+harness roles set review claude
+harness roles list
+harness route
+harness handoff motor --role review --from codex
+```
+
+- `audit` guarda la referencia inicial y en lecturas posteriores muestra archivos nuevos, modificados y eliminados, incluidos cambios sin commit. Comprueba identificadores, dependencias, ciclos y estados incoherentes. Excluye actividad interna del equipo, archivos ignorados sin seguimiento y cachés habituales. `diff` muestra diferencias Git acotadas y nombres de archivos nuevos.
+- `stats` compara cierres y reaperturas observados en dos ventanas de siete días. Indica si la observación fue parcial. Reutiliza registros verificados y vuelve a calcular cambios o rotaciones de recibos. Separa consumo confirmado, reservas y registros de Crew. Solo informa tokens por tarea si hay evidencia suficiente. `goal` define avisos, no garantiza un límite facturable. `goal --clear` elimina las metas.
+- `roles` admite `spec`, `implement`, `review`, `design` y `test`. Usa `roles clear implement` para volver a la selección automática. `route` considera prioridades, dependencias, conflictos de archivos, cuotas, preferencias y recursos. `route --native` filtra tareas y clientes admitidos por la ejecución directa.
+- `handoff` prepara una recomendación local y la orden para consultar el contexto. Cambia `motor` por una tarea real. Para proponer un sustituto exige al menos 10 % de cuota observada y que esté libre. Si la tarea sigue reservada, concíliala primero. No detiene al cliente, transfiere conversaciones ni envía instrucciones automáticamente.
+
+## Supervisión nocturna y gasto
+
+Para una jornada aproximada de 24 horas, abre una terminal persistente y ejecuta dentro de ella el último comando.
+
+```sh
+harness terminal start noche
+harness terminal attach noche
+harness night --cycles 1440 --interval 60 --audit --check --retries 1
+```
+
+`night` emite una línea JSON por ciclo. Al detectar cambios en el código, el tablero o el commit, repite los controles. Si el árbol cambia durante una prueba, invalida el resultado y pausa el reparto. `--retries` permite de cero a tres reintentos de pruebas locales sin cambios de código. El valor predeterminado es cero. Nunca reenvía automáticamente una consulta fallida a un modelo.
+
+Antes de probar o repartir comprueba la capacidad del proyecto, la carga de CPU y un mínimo de 2 GiB libres tanto en RAM como en disco. Si falta una lectura, puede pausar la ejecución adaptativa con código 3. Limita la concurrencia de Cargo, Rust Test, CMake y Go a entre uno y cuatro trabajos, conservando topes menores del usuario.
+
+**El flujo anterior funciona sin llamadas a modelos.** Usa solo proyectos de confianza. Sus propios scripts se ejecutan con tus permisos. Para una propuesta de IA opcional, revisa primero `team quota`, `team plan` y `route --native`. Comprueba que tus cuentas tienen cuota incluida y desactiva las recargas. `team declare codex 30` solo registra una declaración local durante 30 minutos. La CLI no controla la facturación de los proveedores.
+
+- `team run --included` solicita como máximo una propuesta después de la auditoría. `night --audit --check --dispatch --included --max-starts 1` permite lo mismo bajo supervisión. Sin esta autorización no se inicia un cliente en el modo nocturno.
+- SDD usa `team query` con Codex o Claude y contexto acotado. Lee la respuesta con `harness proposal TAREA`. La CLI nunca ejecuta la respuesta ni aplica parches automáticamente.
+- Roblox usa `crew start --direct --workers 1` y un presupuesto de 16 000 tokens. Requiere plan aplicado y aprobado, cuotas manuales vigentes de Claude y Codex y una vista previa coincidente. `harness no-extras --cents 0` pone en cero el presupuesto externo y el mensual de Roblox. Si ya registraste suscripciones, usa su importe mensual en centavos de USD. El tope de extras seguirá en cero.
+- `history` conserva 1440 muestras y las reservas de envío. Una reserva incierta bloquea nuevos envíos. Revisa `team status` antes de conciliar. Usa `recover TAREA` en SDD o `recover TICKET --stopped` en Roblox solo tras verificar que se detuvo. Retira después la reserva local con `history --clear TAREA --reviewed`.
+- Las rutas recientes, la configuración, las propuestas y el historial se almacenan fuera del repositorio en `~/.harness-sdd-cli` o en el directorio absoluto `HARNESS_STATE_DIR`. Mantén ese directorio privado. Las propuestas pueden contener código del proyecto.
+
+### Cambios para usuarios de la versión 2
+
+Los proyectos existentes se abren con `harness open RUTA`. `night --audit`, `team run --included` y las vistas de uso y auditoría ahora emplean el flujo descrito arriba. Para el coordinador de equipo anterior usa `team run --included --legacy`. Ese flujo, `resume` y la supervisión explícita de sesiones de Herdr conservan sus requisitos originales. Las órdenes `factory` y `herdr` siguen disponibles como [compatibilidad opcional](docs/legacy.md). No se instalan ni se arrancan al abrir el panel.
+
+### Instalación avanzada con un clon local
 
 Desde una carpeta que contiene los clones de confianza, revisa el destino antes de instalar.
 
@@ -57,127 +172,6 @@ harness -C Faro tui --live
 ```
 
 El primer diseño en blanco puede fallar la validación mientras falten decisiones. La cobertura del plan es distinta del progreso del juego. Para preparar las herramientas del proyecto usa `harness -C Faro setup`, que requiere red. `harness -C Faro compare --seed 42` compara arenas locales de ejemplo.
-
-## Supervisar proyectos con la versión 2.0.0
-
-Si ya usas la 1.0.0, vuelve a instalar con Cargo y conserva tus proyectos. Los comandos de la versión anterior siguen disponibles. El arranque de equipo y la reanudación también revisan la declaración de cuota. El intervalo predeterminado de la TUI ahora es de 60 segundos. Para conservar la frecuencia anterior usa `--interval 15`.
-
-```sh
-harness -C ./proyectos fleet
-harness -C ./proyectos/Faro tui --live --also ./proyectos/mi-app
-harness -C ./proyectos/Faro inbox
-harness -C ./proyectos/Faro route
-harness -C ./proyectos/Faro history
-```
-
-- `fleet` lee los tableros de las carpetas hijas inmediatas y añade el resumen nocturno cuando existe. Un tablero ilegible queda marcado. No ejecuta código de los proyectos descubiertos.
-- `--also` se puede repetir. Las rutas se resuelven desde donde lanzas la CLI. Pulsa **n** para cambiar de proyecto. Solo se actualiza la vista seleccionada y al cambiar se descartan las respuestas del proyecto anterior.
-- `inbox` muestra preguntas, pausas, envíos inciertos, recibos pendientes y avisos del panel nativo. Añade `--session NOMBRE` para incluir los bloqueos detectados por Herdr.
-- `route` propone asignaciones según prioridad, dependencias, especialidad, conflictos de archivos, disponibilidad declarada y límites observados. `route --native` filtra implementaciones y clientes que admite el modo nocturno. Ambos consultan el proyecto en modo de lectura. La propuesta puede cambiar al verificar permisos, clientes y reservas en el coordinador original.
-
-### Herdr
-
-Instala [Herdr 0.9.5](https://github.com/herdrdev/herdr/releases/tag/v0.9.5) en el entorno donde usas la CLI. Para observar una sesión existente, copia el nombre que devuelve `sessions`. En los ejemplos la sesión se llama `roblox`.
-
-```sh
-harness herdr sessions
-harness herdr status --session roblox --json
-harness tui --live --session roblox
-harness herdr watch --session roblox --interval 60 --count 10
-harness herdr focus w1:p1 --session roblox
-```
-
-En Linux, WSL2 y macOS, los eventos de agentes y paneles disparan una lectura nueva. La TUI agrupa ráfagas y mantiene una comprobación periódica. Tras una desconexión descarta datos obsoletos, vuelve a suscribirse y consulta el estado actual. Windows nativo y SSH usan consultas periódicas. `watch` emite JSON por línea, con `source` y, si falla la lectura, `stale: true`. Sin `--count` continúa hasta Ctrl+C.
-
-`focus` vuelve a comprobar que el panel pertenece al proyecto. No escribe respuestas. El estado `done` de Herdr indica que el agente está disponible para otra entrada. La finalización de una tarea la determina el tablero. Reconectar el observador no restaura procesos perdidos en un reinicio.
-
-Para una máquina ya configurada en Herdr usa el nombre del perfil SSH y la ruta absoluta del proyecto remoto. La sesión la elige el perfil. La ruta se utiliza para filtrar los agentes. Las tareas, las acciones y los informes de la TUI corresponden al proyecto local. No combines este modo con `--also`.
-
-```sh
-harness herdr status --machine taller --remote-root /srv/Faro --json
-harness tui --live --machine taller --remote-root /srv/Faro
-```
-
-### OpenFactory
-
-La exportación de estado y el registro funcionan con el binario de Rust. Para el resto instala Node.js 18+ y [OpenFactory 1.24.0](https://github.com/AgentlyLabs/OpenFactory/tree/7be3c9f2095957c8a55387253155bcef825470ca). Puedes utilizar un clon local indicando la ruta absoluta a `src/cli.mjs` en `HARNESS_OPENFACTORY_CLI`.
-
-```sh
-npm install -g @agentlylabs/openfactory@1.24.0
-harness factory status --json
-harness factory config
-harness factory register faro
-openfactory open --json
-```
-
-`config` enseña la configuración antes de registrarla. `register faro` crea `~/.openfactory/factories/faro.json` o usa `OPENFACTORY_HOME`. Conserva los registros existentes y guarda la ruta del ejecutable instalado. Si mueves el proyecto o el binario revisa esa ruta. El comando de estado lee archivos locales sin invocar OpenFactory ni el lanzador del proyecto. Exporta métricas en `facts`, tareas en `working` e intervenciones en `needs`. Omite descripciones, conversaciones y contenido de archivos.
-
-| Orden | Qué consultar |
-| --- | --- |
-| `harness factory audit` | Criterios cubiertos y aspectos por revisar |
-| `harness factory report --json` | Auditoría con historial |
-| `harness factory pace` | Entregas, reparaciones y reversiones de los últimos siete días frente a la semana anterior |
-| `harness factory usage --days 7 --json` | Conteos locales por cuenta. También admite 30 días |
-| `harness factory accounts` | Límites observados mediante los clientes configurados. Puede consultar al proveedor |
-| `harness factory watch --facts datos.json --json` | Comparación con los umbrales del proyecto. Conserva el código 1 ante una alerta |
-
-Para probar un umbral, añade un objeto como el siguiente a la configuración de `.openfactory.json` y exporta `harness factory status --json > datos.json` en UTF-8. Las métricas disponibles son `tasks`, `done`, `spec-ready`, `working`, `needs` y, si hay una prueba nocturna registrada, `check-exit`.
-
-```json
-{
-  "watch": {
-    "needs": { "title": "Intervenciones", "max": 0, "why": "Revisar la bandeja antes de continuar" }
-  }
-}
-```
-
-La auditoría es orientativa y puede interpretar mal instrucciones en español. La CLI no invoca `openfactory run`. La creación de copias de trabajo, las aprobaciones y la ejecución pertenecen a SDD o Crew. El uso local y los recibos del proyecto pueden reflejar los mismos tokens. La CLI los presenta por separado. Los informes completos con `--json` pueden incluir identificadores de cuentas y rutas locales.
-
-### Supervisión nocturna
-
-Para registrar una muestra usa `harness night`. Para una jornada de aproximadamente 24 horas a una muestra por minuto, o para añadir controles en un proyecto de confianza, elige una de estas opciones.
-
-```sh
-harness night --cycles 1440 --interval 60
-harness night --session roblox --cycles 1440 --interval 60 --audit --check
-```
-
-Cada ciclo emite una línea JSON. `--audit` consulta OpenFactory y `--check` ejecuta las pruebas nativas al inicio y cuando cambia el tablero o el commit. Los cambios locales que no modifican esas señales requieren una comprobación manual. Un error de prueba detiene el ciclo y conserva el código de salida. Una lectura interrumpida marca la muestra como obsoleta y se reintenta en el próximo ciclo si queda alguno. El proceso permanece en primer plano. Puedes dejarlo en un panel de Herdr.
-
-Al iniciar trabajo se exigen lecturas de recursos válidas, CPU por debajo del 90 % o carga equivalente por núcleo, al menos 2 GiB libres de RAM y de disco, y capacidad nativa. Se proponen hasta dos plazas. Los procesos de pruebas y arranque reciben límites de uno a cuatro trabajos mediante `CARGO_BUILD_JOBS`, `RUST_TEST_THREADS`, `CMAKE_BUILD_PARALLEL_LEVEL` y `GOMAXPROCS`. Se conservan los topes previos más bajos. Estos ajustes dependen de que cada herramienta los respete. Si el panel de Roblox en macOS omite la RAM o la carga, puede observarse el proyecto y se pausa la ejecución adaptativa.
-
-**Reparto opcional.** Tras comprobar las suscripciones, desactivar recargas, revisar `team quota`, `team plan` y `route --native`, se puede autorizar una implementación. Este ejemplo admite un único arranque durante la sesión.
-
-```sh
-harness night --cycles 480 --interval 60 --check --dispatch --included --max-starts 1
-```
-
-- Sin `--dispatch --included` el supervisor no lanza agentes. Ambos indicadores juntos autorizan el envío de contexto. Se vuelve a comprobar la cuota y los recursos antes de repartir. El tope predeterminado es un arranque por invocación, con un máximo configurable de 32 y uno por ciclo.
-- SDD delega la tarea y el cliente seleccionados a `team start`. Roblox exige plan aplicado y aprobado, declaraciones manuales vigentes para Claude y Codex, y una vista previa de Crew que coincida con la tarea. Pide un trabajador con presupuesto nativo de 16 000 tokens. Crew elige el archivo al reservarlo. Evita ejecutar otros coordinadores en paralelo.
-- `--session` añade la supervisión de bloqueos de esa sesión. El coordinador nativo conserva su propia selección de sesión. Si falta capacidad, hay avisos o no queda una implementación admisible, la última pausa produce salida 3. El supervisor no aprueba requisitos, integra cambios ni hace push.
-- `history` conserva las últimas 1440 muestras, los contadores de actividad por agente y las reservas locales fuera del repositorio, en `~/.harness-sdd-cli` o `HARNESS_STATE_DIR`. Una muestra activa mide presencia, no productividad ni tiempo facturable. Los envíos se guardan antes de ejecutar. Si se corta el proceso, vuelve a iniciar la supervisión con la misma carpeta de estado. Una reserva incierta requiere conciliación manual y bloquea más envíos.
-- Para retirar una reserva **local** comprueba primero `history`, `team status` y la recuperación nativa indicada más abajo. Solo después usa `harness history --clear nombre-de-tarea --reviewed`. Usa el nombre del tablero, no el ticket de Crew. Esto no detiene ni reenvía trabajos. El bloqueo local protege instancias que comparten la misma cuenta, raíz, adaptador y carpeta de estado.
-
-## Manejo de la TUI
-
-| Tecla | Acción |
-| --- | --- |
-| ↑ ↓ o k j | Elegir tarea o acción |
-| Tab | Cambiar entre tareas y acciones |
-| Intro | Abrir acciones o ver el comando que se va a ejecutar |
-| b | Preparar el contexto de la tarea seleccionada, en Roblox para Codex y sin búsqueda externa |
-| s o Esc | Confirmar o cancelar una orden pendiente |
-| l | Activar o desactivar la consulta de datos del proyecto de confianza |
-| r | Refrescar. El intervalo automático predeterminado es de 60 segundos |
-| n | Cambiar al siguiente proyecto indicado con `--also` |
-| i, h, p, y | En vivo, abrir intervenciones, Herdr, reparto o historial |
-| g | En la vista Herdr, enfocar el primer panel bloqueado |
-| f, d | En vivo, consultar auditoría o ritmo semanal de OpenFactory |
-| u, a | En vivo, consultar uso local de siete días o pedir límites de cuentas |
-| Re Pág / Av Pág | Desplazar el detalle |
-| q o Ctrl+C | Salir de la pantalla |
-
-`harness tui --live --interval 30` consulta el panel al entrar. Admite de 5 a 3600 segundos. Los informes bajo demanda se guardan en memoria cinco minutos. Pulsa `r` para repetir la consulta o Tab para volver al detalle. El panel nativo admite una lectura simultánea en segundo plano con tope de 4 MiB y 15 segundos para el proceso principal. Los informes de OpenFactory tienen un límite de 60 segundos, ampliado a 90 para cuentas y 180 para uso local. Una orden manual vuelve a la terminal normal para mostrar la salida y respetar preguntas del harness. La pantalla vuelve al pulsar Intro. Salir del panel de observación no detiene Herdr. Los comandos manuales en primer plano deben terminar antes de volver al panel.
 
 ## Referencia rápida
 
@@ -205,43 +199,23 @@ Usa `-C RUTA` para elegir proyecto. Las rutas relativas de instalación y actual
 
 **Skills.** En SDD revisa `skills sync` antes de `skills sync --apply`. Para una guía local usa `skills add-local NOMBRE`. Para instalar desde una URL HTTPS se exige la revisión completa, la subcarpeta y `--reviewed` tras verificar contenido y licencia. En Roblox, `skills pack NOMBRE ALIAS` prepara una copia para Assistant. No instala dentro de Studio.
 
-## Costos y control de agentes
+## Mantenimiento y verificación
 
-El programa no necesita cuentas ni claves propias. La vista local no abre agentes. Al invocar el harness se solicita la política de suscripción y se quitan del proceso hijo diversas variables conocidas de proveedores. Los scripts del proyecto se ejecutan con los permisos del usuario. Usa únicamente copias de confianza. Esto no es un aislamiento del sistema ni controla la facturación del proveedor.
+Para comparar una plantilla local usa `harness update --source RUTA`. SDD admite `--apply` con historial completo y un árbol de trabajo limpio. En Roblox crea una copia nueva y revisa las diferencias antes de migrar. `upgrade` actualiza el ejecutable de usuario y `update` opera sobre el proyecto.
 
-1. Consulta `harness team doctor`, `harness team quota` y `harness team plan`. En SDD prepara el equipo con `harness team propose` y revisa la aprobación en `.claude/agent-team.md`.
-2. Comprueba la cobertura de tus cuentas, desactiva recargas y cobros por exceso. Si no hay certeza, mantén la vista previa. La falta de recibos indica consumo desconocido.
-3. Para registrar treinta minutos **ya comprobados** usa `harness team declare codex 30`. La declaración local no compra ni verifica saldo. En SDD puede afectar a otros proyectos del mismo usuario.
-4. `harness team run --included` inicia el reparto nativo. `night --dispatch --included` permite un reparto acotado. En Roblox abre antes la sesión de Herdr `roblox`. La ejecución real comparte contexto con los clientes seleccionados y puede consumir suscripciones. Para usar Crew declara por separado la cuota de Codex y de Claude. En SDD se exige al menos un cliente con cuota incluida y la plantilla valida la selección final.
-
-`harness no-extras --cents 0` fija en cero los límites de integraciones comerciales de Roblox. Si ya hay suscripciones registradas, usa como total mensual los centavos USD correspondientes. El máximo para extras seguirá en cero. La CLI no solicita generación a proveedores comerciales. Las aprobaciones de requisitos y de paso a la rama principal permanecen en sus flujos originales.
-
-## Recuperación y mantenimiento
-
-- En SDD usa `team status` y `recover TAREA` para conciliar un envío dudoso. `stop TAREA` conserva la copia y `resume TAREA --included` vuelve a iniciar una tarea detenida. Para integrar localmente usa `publish`. El push sigue siendo manual.
-- En Roblox revisa `team status` y confirma que el proceso se detuvo antes de `recover TICKET --stopped`. La recuperación no reenvía la solicitud.
-- `update --source RUTA` muestra el cambio previsto. SDD necesita historial completo de la plantilla para fusionar. `--apply` requiere un árbol limpio. Revisa cualquier archivo `.harness-new`. Para Roblox se comparan el lanzador y las herramientas con Git. Crea una copia nueva para migrar, conserva las fuentes y revisa los cambios a mano.
-- Las órdenes delegadas conservan los códigos de salida. En SDD, 3 puede requerir intervención y 75 indica pausa por recursos. Una respuesta incompleta no equivale a una verificación aprobada.
-
-## Pruebas
+Desde el repositorio de la CLI, con Rust, Git, Python 3 y ambos clones locales, puedes repetir las comprobaciones.
 
 ```sh
+cargo fmt --all -- --check
 cargo test --locked --all-targets
-cargo clippy --locked --all-targets
+cargo clippy --locked --all-targets -- -D warnings
 cargo build --locked --bin harness
+python3 tests/home_pty.py target/debug/harness
 python3 tests/tui_pty.py target/debug/harness
 python3 tests/contracts.py target/debug/harness ../harness-ssd-template ../roblox-sdd-harness
+python3 tests/package.py debug test-dist
 ```
 
-Los tests de Rust usan directorios temporales, procesos simulados y el backend de pruebas de Ratatui. Necesitan Python. La prueba con `tui_pty.py` abre una terminal de prueba en Linux o WSL y comprueba que cancelar una orden no inicie scripts. La última comprueba ambos clones reales en Linux y macOS. En Windows usa el adaptador nativo de Roblox. No inicia agentes ni Studio. CI usa runners estándar en repositorios públicos y omite su ejecución automática en privados. No publica binarios ni crea versiones de GitHub.
+Las pruebas de pseudoterminal en Python se ejecutan en Linux o WSL. Las pruebas de contrato crean proyectos temporales y consultan los adaptadores reales. Las solicitudes a agentes se simulan sin credenciales. La prueba del instalador cubre rutas con espacios, reinstalación y rechazo de descargas alteradas.
 
-Linux también valida los dos sentidos del intercambio con OpenFactory y la suscripción a una sesión aislada de Herdr. Para repetir esas pruebas desde un clon local con ambos programas disponibles usa los siguientes comandos.
-
-```sh
-python3 tests/factory_live.py target/debug/harness ../OpenFactory/src/cli.mjs
-python3 tests/herdr_live.py target/debug/harness "$(command -v herdr)"
-```
-
-La prueba de Herdr usa un directorio temporal, inicia y reinicia su propio servidor sin agentes. Los envíos, las cuentas y los perfiles SSH se verifican con dobles de prueba. La prueba de retención simula 1441 muestras sin esperar un día real.
-
-La integración toma como referencia [SDD fd8b8ac](https://github.com/AlexisSM377/harness-ssd-template/commit/fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7) y [Roblox 22.0.0, 1294212](https://github.com/FranciscoCV2707/roblox-sdd-harness/commit/1294212ee7ce0515e3ea469af25d2651acd42bf8). Consulta el [historial por versión](CHANGELOG.md).
+La validación de esta versión usa [SDD fd8b8ac](https://github.com/AlexisSM377/harness-ssd-template/commit/fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7) y [Roblox 4f045c9](https://github.com/FranciscoCV2707/roblox-sdd-harness/commit/4f045c978bf306c9b14a3b7c66200c86815168c2). La CI se ejecuta en repositorios públicos. Prueba Linux, Windows y macOS Intel. Para Apple Silicon compila de forma cruzada y comprueba la arquitectura y la firma local. Consulta el [historial por versión](CHANGELOG.md).

@@ -374,13 +374,33 @@ pub fn new(base: &Path, kind: Option<Kind>, opts: New, power: Option<Power>) -> 
         download(adapter, tmp.path())?;
         tmp.path().to_owned()
     };
+    // Keep the actual folder name. The SDD shell config requires an ASCII identifier.
+    let name = if adapter == Kind::Sdd {
+        let raw = target
+            .file_name()
+            .context("Falta el nombre de la carpeta")?
+            .to_string_lossy();
+        let slug = raw
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_' && c != '.')
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("-");
+        let name = slug.trim_start_matches(|c: char| !c.is_ascii_alphanumeric());
+        Some(if name.is_empty() {
+            "Proyecto".to_string()
+        } else {
+            name.to_string()
+        })
+    } else {
+        None
+    };
     let status = install::run(
         base,
         Some(adapter),
         &install::Install {
             destination,
             source,
-            name: None,
+            name,
             plan: opts.plan,
             dry_run: false,
             yes: true,

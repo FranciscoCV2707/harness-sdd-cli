@@ -63,6 +63,8 @@ enum Action {
         #[arg(long)]
         apply: bool,
     },
+    /// Ver la configuración y las rutas de usuario, sin arrancar scripts
+    Config,
     /// Detectar raíz y adaptador sin ejecutar scripts
     Detect,
     /// Leer tareas locales sin iniciar herramientas
@@ -279,6 +281,15 @@ fn app(cli: Cli) -> Result<i32> {
         }
     });
     match command {
+        Action::Config => println!(
+            "{}",
+            serde_json::json!({
+                "project":p.description(), "state":journal::directory(&p)?,
+                "layout":journal::directory(&p)?.join("tui.json"),
+                "roles":roles::preferences(&p)?, "goal":insights::goal(&p,None,None,false)?,
+                "version":env!("CARGO_PKG_VERSION")
+            })
+        ),
         Action::Detect => println!("{}", p.description()),
         Action::Board { json } => {
             let rows = p.board()?;

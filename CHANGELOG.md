@@ -2,6 +2,11 @@
 
 | Versión | Cambio principal |
 | --- | --- |
+| 3.0.0 | Binarios por plataforma, actualización voluntaria, configuración y guía de migración desde 2.0 |
+| 2.9.0 | Propuestas directas para SDD y Roblox, revisión de cuota y desacoplamiento de consolas en Windows |
+| 2.8.0 | Menú inicial, plantillas con pruebas, seguimiento simultáneo, avisos, temas, ratón y buscador |
+| 2.5.0 | Terminales persistentes, preferencias por rol, relevo local, auditoría del árbol y métricas de recibos |
+| 2.1.0 | Instaladores por usuario con verificación SHA-256 y CI independiente de OpenFactory y Herdr |
 | 2.0.0 | Registro de proyectos sin sobrescrituras, alertas de pruebas en OpenFactory, recuperación de Herdr y guía operativa |
 | 1.9.0 | Ciclos nocturnos, auditoría opcional y reparto acotado sin reenvío automático |
 | 1.8.0 | Ajuste de concurrencia para pruebas y nuevas implementaciones con doble lectura de cuotas |

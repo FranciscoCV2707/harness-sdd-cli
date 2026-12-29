@@ -36,6 +36,7 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
         ("Orden de proyectos", Key('o')),
         ("Barra de proyectos", Key('z')),
         ("Cambiar tema", Key('m')),
+        ("Configuración y rutas", Cli(&["config"])),
         ("Ayuda y atajos", Key('?')),
     ];
     out.extend(
@@ -55,7 +56,7 @@ fn scripts(kind: Kind) -> Vec<Script> {
             sections.push(("Contexto del proyecto", &["context"]));
             sections.push(("Diagnóstico de agentes", &["team", "doctor"]));
             sections.push(("Plan y dependencias", &["team", "plan"]));
-            sections.push(("Estado de Herdr", &["team", "status"]));
+            sections.push(("Estado del equipo", &["team", "status"]));
             sections.push(("Preparar equipo", &["team", "propose"]));
             sections.push(("Recursos compartidos", &["resources"]));
             sections.push(("Rigor y controles", &["profile"]));
@@ -87,7 +88,7 @@ fn scripts(kind: Kind) -> Vec<Script> {
             sections.push(("Revisar diseño", &["plan", "check"]));
             sections.push(("Diagnóstico de agentes", &["crew", "doctor"]));
             sections.push(("Simular reparto", &["crew", "start"]));
-            sections.push(("Reservas de Herdr", &["crew", "status"]));
+            sections.push(("Reservas de Crew", &["crew", "status"]));
             sections.push(("Cola y bloqueos", &["queue", "show"]));
             sections.push(("Rendimiento", &["perf", "status"]));
             sections.push(("Medición anterior", &["perf", "report"]));
