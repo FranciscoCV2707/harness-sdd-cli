@@ -13,6 +13,8 @@ def main():
     parser.add_argument("template", type=Path)
     parser.add_argument("roblox", type=Path)
     args = parser.parse_args()
+    if os.name == "nt" and not args.binary.suffix:
+        args.binary = args.binary.with_suffix(".exe")
     binary, sdd, roblox = [p.resolve(strict=True) for p in
                            (args.binary, args.template, args.roblox)]
     with tempfile.TemporaryDirectory() as tmp:
@@ -26,14 +28,17 @@ def main():
                                     stdout=subprocess.PIPE, timeout=120)
             return json.loads(result.stdout) if parsed else result.stdout
 
-        app = base / "demo"
-        run(base, "init", app, "--source", sdd, "--yes")
-        assert run(app, "detect", parsed=True)["adapter"] == "sdd"
-        assert run(app, "snapshot", parsed=True)["schema"] == 1
-        assert "slots" in run(app, "resources", parsed=True)
-        run(app, "skills", "verify")
-        run(app, "team", "plan")
-        print("SDD OK")
+        if os.name != "nt":
+            app = base / "demo"
+            run(base, "init", app, "--source", sdd, "--yes")
+            assert run(app, "detect", parsed=True)["adapter"] == "sdd"
+            assert run(app, "snapshot", parsed=True)["schema"] == 1
+            assert "slots" in run(app, "resources", parsed=True)
+            run(app, "skills", "verify")
+            run(app, "team", "plan")
+            print("SDD OK")
+        else:
+            env["USERPROFILE"] = tmp
 
         game = base / "faro"
         run(base, "init", game, "--source", roblox, "--plan",
@@ -44,6 +49,8 @@ def main():
         assert "profile" in run(game, "resources", parsed=True)
         run(game, "skills", "audit", parsed=True)
         run(game, "plan", parsed=True)
+        assert "RBX-001" in run(game, "brief", "RBX-001")
+        assert "tools" in run(game, "team", "doctor", parsed=True)
         print("Roblox OK")
 
 

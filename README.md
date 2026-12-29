@@ -128,6 +128,6 @@ python3 tests/tui_pty.py target/debug/harness
 python3 tests/contracts.py target/debug/harness ../harness-ssd-template ../roblox-sdd-harness
 ```
 
-Los tests de Rust usan directorios temporales, procesos simulados y el backend de pruebas de Ratatui. Necesitan Python. Las dos últimas órdenes se ejecutan en Linux o WSL. Se abre una terminal de prueba para comprobar que cancelar una orden no inicie scripts. La última comprueba ambos clones reales en Linux o WSL sin iniciar agentes ni Studio. CI usa runners estándar en repositorios públicos y omite su ejecución automática en privados. No publica binarios ni crea versiones de GitHub.
+Los tests de Rust usan directorios temporales, procesos simulados y el backend de pruebas de Ratatui. Necesitan Python. La penúltima orden abre una terminal de prueba en Linux o WSL y comprueba que cancelar una orden no inicie scripts. La última comprueba ambos clones reales en Linux y macOS. En Windows usa el adaptador nativo de Roblox. No inicia agentes ni Studio. CI usa runners estándar en repositorios públicos y omite su ejecución automática en privados. No publica binarios ni crea versiones de GitHub.
 
 La integración toma como referencia [SDD fd8b8ac](https://github.com/AlexisSM377/harness-ssd-template/commit/fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7) y [Roblox 22.0.0, 1294212](https://github.com/FranciscoCV2707/roblox-sdd-harness/commit/1294212ee7ce0515e3ea469af25d2651acd42bf8). Consulta el [historial por versión](CHANGELOG.md).
