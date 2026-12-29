@@ -16,7 +16,7 @@ pub fn now() -> Result<u64> {
 }
 
 // This is a filesystem index only. Always verify the full identity on read.
-fn directory(p: &Project) -> Result<PathBuf> {
+pub(crate) fn directory(p: &Project) -> Result<PathBuf> {
     let base = env::var_os("HARNESS_STATE_DIR")
         .map(PathBuf::from)
         .or_else(|| env::home_dir().map(|h| h.join(".harness-sdd-cli")))
