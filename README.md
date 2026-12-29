@@ -1,0 +1,6 @@
+# Harness SDD CLI
+
+Control local de Harness SDD y Roblox SDD en Rust. Ejecuta `cargo install --path .`.
+Desde la carpeta de un proyecto, prueba `harness detect`, `harness board` o `harness status --json`.
+Solo usa comandos de proyecto en copias de confianza. `detect` y `board` no ejecutan los scripts.
+Usa `cargo test` para las pruebas locales.

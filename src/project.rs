@@ -1,0 +1,142 @@
+use anyhow::{bail, ensure, Context, Result};
+use clap::ValueEnum;
+use serde_json::{json, Value};
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Kind {
+    Sdd,
+    Roblox,
+}
+
+impl Kind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Sdd => "sdd",
+            Self::Roblox => "roblox",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Project {
+    pub root: PathBuf,
+    pub kind: Kind,
+}
+
+impl Project {
+    pub fn find(path: &Path, requested: Option<Kind>) -> Result<Self> {
+        let path = path.canonicalize().context("No encuentro el directorio indicado")?;
+        ensure!(path.is_dir(), "Se necesita un directorio");
+        for dir in path.ancestors() {
+            // Roblox también distribuye scripts/harness. Su lanzador nativo tiene prioridad.
+            let rb = dir.join("harness.py").is_file() && dir.join("tools/rbx").is_dir();
+            let sdd = dir.join("scripts/harness").is_file() && dir.join("init.config.sh").is_file();
+            let kind = match (requested, rb, sdd) {
+                (None | Some(Kind::Roblox), true, _) => Kind::Roblox,
+                (None | Some(Kind::Sdd), _, true) => Kind::Sdd,
+                _ if rb || sdd => bail!("El adaptador solicitado no está instalado aquí"),
+                _ if dir.join(".git").exists() => break,
+                _ => continue,
+            };
+            return Ok(Self { root: dir.to_owned(), kind });
+        }
+        bail!("No se detectó un proyecto instalado en {}. Usa -C RUTA o init", path.display())
+    }
+
+    pub fn description(&self) -> Value {
+        json!({"adapter":self.kind.label(),"root":self.root})
+    }
+
+    pub fn board(&self) -> Result<Vec<Value>> {
+        let path = self.root.join("feature_list.json");
+        let mut data = Vec::new();
+        fs::File::open(&path).with_context(|| path.display().to_string())?
+            .take(8 * 1024 * 1024 + 1).read_to_end(&mut data)?;
+        ensure!(data.len() <= 8 * 1024 * 1024, "Tablero mayor de 8 MiB");
+        let rows: Vec<Value> = serde_json::from_slice(&data).context("Tablero JSON inválido")?;
+        ensure!(rows.iter().all(|row| row["status"].is_string() && row["name"].is_string()),
+            "Falta status o name en una tarea del tablero");
+        Ok(rows)
+    }
+
+    pub fn command(&self) -> Command {
+        let mut cmd = match self.kind {
+            Kind::Sdd => {
+                let mut cmd = Command::new("bash");
+                cmd.arg("scripts/harness");
+                cmd
+            }
+            Kind::Roblox => {
+                let mut cmd = Command::new(if cfg!(windows) { "python" } else { "python3" });
+                cmd.args(["-X", "utf8", "harness.py"]);
+                cmd
+            }
+        };
+        local(&mut cmd).current_dir(&self.root);
+        cmd
+    }
+
+    pub fn run(&self, args: &[&str]) -> Result<i32> {
+        let mut cmd = self.command();
+        cmd.args(args);
+        execute(&mut cmd)
+    }
+}
+
+pub fn local(cmd: &mut Command) -> &mut Command {
+    for name in [
+        "HARNESS_ROOT", "BASH_ENV", "ENV", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+        "FORGEGUI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
+        "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "OMNIROUTE_API_KEY",
+    ] {
+        cmd.env_remove(name);
+    }
+    cmd.env("HARNESS_SPEND_POLICY", "subscription")
+}
+
+pub fn execute(cmd: &mut Command) -> Result<i32> {
+    let status = cmd.status().with_context(|| format!(
+        "No se pudo iniciar {:?}. Comprueba el PATH y los requisitos", cmd.get_program()
+    ))?;
+    Ok(status.code().unwrap_or(130))
+}
+
+pub fn clean(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control()).collect()
+}
+
+pub fn title(row: &Value) -> String {
+    clean(row["name"].as_str().unwrap_or("?"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_nearest_and_roblox_wins() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
+        fs::create_dir_all(root.join("scripts"))?;
+        fs::write(root.join("scripts/harness"), "")?;
+        fs::write(root.join("init.config.sh"), "")?;
+        assert_eq!(Project::find(root, None)?.kind, Kind::Sdd);
+        fs::create_dir_all(root.join("tools/rbx"))?;
+        fs::write(root.join("harness.py"), "")?;
+        let p = Project::find(&root.join("tools/rbx"), None)?;
+        assert_eq!(p.kind, Kind::Roblox);
+        assert_eq!(Project::find(root, Some(Kind::Sdd))?.kind, Kind::Sdd);
+        assert!(p.board().is_err());
+        fs::write(root.join("feature_list.json"), "[{}]")?;
+        assert!(p.board().is_err());
+        fs::write(root.join("feature_list.json"), "[]")?;
+        assert!(p.board()?.is_empty());
+        fs::create_dir_all(root.join("child/.git"))?;
+        assert!(Project::find(&root.join("child"), None).is_err());
+        Ok(())
+    }
+}
