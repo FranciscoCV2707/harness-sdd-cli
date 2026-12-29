@@ -2,6 +2,7 @@
 
 | Versión | Cambio principal |
 | --- | --- |
+| 2.0.0 | Registro de proyectos sin sobrescrituras, alertas de pruebas en OpenFactory, recuperación de Herdr y guía operativa |
 | 1.9.0 | Ciclos nocturnos, auditoría opcional y reparto acotado sin reenvío automático |
 | 1.8.0 | Ajuste de concurrencia para pruebas y nuevas implementaciones con doble lectura de cuotas |
 | 1.7.0 | Historial local por proyecto, reservas duraderas y reconexión de eventos |
