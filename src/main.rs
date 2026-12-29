@@ -1,3 +1,4 @@
+mod factory;
 mod install;
 mod maintenance;
 mod menu;
@@ -63,6 +64,9 @@ enum Action {
     /// Herdr, coordinación y disponibilidad
     #[command(subcommand)]
     Team(team::Team),
+    /// OpenFactory. Exportar estado, consultar auditorías y leer consumo
+    #[command(subcommand)]
+    Factory(factory::Factory),
     /// Ver qué puede avanzar y qué está bloqueado
     Plan,
     /// Capacidad y política de ejecución
@@ -199,6 +203,7 @@ fn app(cli: Cli) -> Result<i32> {
         Action::Init(_) => unreachable!(),
         Action::Tui { live, interval } => return tui::run(&p, live, interval),
         Action::Snapshot => println!("{}", snapshot::fetch(&p)?),
+        Action::Factory(op) => return factory::run(&p, op),
         Action::Team(t) => return team::run(&p, t),
         Action::Plan => {
             return match p.kind {

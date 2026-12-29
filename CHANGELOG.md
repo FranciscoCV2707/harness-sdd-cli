@@ -2,6 +2,8 @@
 
 | Versión | Cambio principal |
 | --- | --- |
+| 1.3.0 | Informes de OpenFactory, comparación semanal, cuotas y alertas por umbral |
+| 1.2.0 | Exportación pasiva de trabajo e intervenciones para OpenFactory |
 | 1.1.0 | Resumen multiproyecto, bandeja de intervenciones, reparto por capacidad y controles de cuota |
 | 1.0.0 | Pruebas de integración, CI, documentación y controles de terminal |
 | 0.9.0 | Recuperar sesiones, previsualizar cambios y enumerar proyectos |
