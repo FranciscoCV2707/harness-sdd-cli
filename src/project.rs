@@ -70,11 +70,14 @@ impl Project {
     }
 
     pub fn description(&self) -> Value {
-        json!({"adapter":self.kind.label(),"root":self.root})
+        json!({"adapter":self.kind.label(),"root":self.root.to_string_lossy()})
     }
 
     pub fn board(&self) -> Result<Vec<Value>> {
         let path = self.root.join("feature_list.json");
+        let meta = fs::symlink_metadata(&path).with_context(|| path.display().to_string())?;
+        ensure!(meta.file_type().is_file() && meta.len() <= 8 * 1024 * 1024,
+            "El tablero debe ser un archivo regular local de hasta 8 MiB");
         let mut data = Vec::new();
         fs::File::open(&path).with_context(|| path.display().to_string())?
             .take(8 * 1024 * 1024 + 1).read_to_end(&mut data)?;
@@ -121,10 +124,15 @@ pub fn local(cmd: &mut Command) -> &mut Command {
         "HARNESS_ROOT", "BASH_ENV", "ENV", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
         "FORGEGUI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
         "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "OMNIROUTE_API_KEY",
+        "AZURE_OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL", "OPENAI_API_BASE",
+        "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_GATEWAY",
+        "CLAUDE_CODE_USE_ANTHROPIC_AWS", "AGY_ADC_AUTH",
+        "OPENAI_API_BASE_URL", "CODEX_MODEL_PROVIDER", "OPENAI_ACCESS_TOKEN", "CODEX_ACCESS_TOKEN",
     ] {
         cmd.env_remove(name);
     }
-    cmd.env("HARNESS_SPEND_POLICY", "subscription")
+    cmd.env("HARNESS_SPEND_POLICY", "subscription").env("RBX_SKILLS_OFFLINE", "1")
 }
 
 pub fn execute(cmd: &mut Command) -> Result<i32> {
@@ -164,6 +172,12 @@ mod tests {
         assert!(p.board().is_err());
         fs::write(root.join("feature_list.json"), "[]")?;
         assert!(p.board()?.is_empty());
+        #[cfg(unix)]
+        {
+            fs::rename(root.join("feature_list.json"), root.join("other"))?;
+            std::os::unix::fs::symlink(root.join("other"), root.join("feature_list.json"))?;
+            assert!(p.board().is_err());
+        }
         fs::create_dir_all(root.join("child/.git"))?;
         assert!(Project::find(&root.join("child"), None).is_err());
         Ok(())

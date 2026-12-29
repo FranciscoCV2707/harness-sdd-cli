@@ -27,7 +27,12 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Rama de trabajo", &["branch"]));
             sections.push(("Integrar localmente", &["publish"]));
             sections.push(("Vista previa de limpieza", &["team", "cleanup", "--dry-run"]));
-            // sdd
+            sections.push(("Activar hooks Git", &["hooks"]));
+            sections.push(("Configurar pruebas", &["setup"]));
+            sections.push(("Calidad · eco", &["profile", "eco"]));
+            sections.push(("Calidad · lite", &["profile", "lite"]));
+            sections.push(("Calidad · standard", &["profile", "standard"]));
+            sections.push(("Calidad · full", &["profile", "full"]));
         }
         Kind::Roblox => {
             sections.push(("Revisar diseño", &["plan", "check"]));
@@ -47,8 +52,30 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Verificación completa", &["verify"]));
             sections.push(("Compilar juego", &["build"]));
             sections.push(("Generar panel HTML", &["panel", "--html"]));
-            // rbx
+            sections.push(("Preparar herramientas", &["setup"]));
+            sections.push(("Consumo · automático", &["perf", "set", "auto"]));
+            sections.push(("Consumo · mínimo", &["perf", "set", "ultraeco"]));
+            sections.push(("Consumo · eco", &["perf", "set", "eco"]));
+            sections.push(("Consumo · equilibrado", &["perf", "set", "balanceado"]));
+            sections.push(("Consumo · rendimiento", &["perf", "set", "rendimiento"]));
+            sections.push(("Comparar arenas", &["gamekit", "compare", "--seed", "42", "--units", "4"]));
         }
     }
     sections
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn menu_excludes_paid_routes_and_approval_overrides() {
+        for kind in [Kind::Sdd, Kind::Roblox] {
+            for (_, args) in entries(kind) {
+                assert!(!args.contains(&"--execute"));
+                assert!(!args.contains(&"--authorized"));
+                assert!(!args.contains(&"run"));
+            }
+        }
+    }
 }

@@ -53,12 +53,18 @@ pub fn run(p: &Project, action: Team) -> Result<i32> {
         (Sdd, Team::Quota) => p.run(&["team", "quota"]),
         (Roblox, Team::Quota) => p.run(&["team", "quota", "--json"]),
         (_, Team::Declare { client, minutes, exhausted }) => {
+            let client = match (p.kind, client.as_str()) {
+                (Sdd, "antigravity") => "agy",
+                (Roblox, "agy") => "antigravity",
+                (Roblox, "kilo") => anyhow::bail!("Kilo no admite cuota manual nativa en Roblox"),
+                (_, s) => s,
+            };
             let state = if exhausted { "exhausted" } else { "included" };
             let time = minutes.to_string();
             match p.kind {
-                Sdd if exhausted => p.run(&["team", "quota", id(&client)?, state]),
-                Sdd => p.run(&["team", "quota", id(&client)?, state, &time]),
-                Roblox => p.run(&["team", "quota", "--agent", id(&client)?, "--state", state, "--minutes", &time]),
+                Sdd if exhausted => p.run(&["team", "quota", id(client)?, state]),
+                Sdd => p.run(&["team", "quota", id(client)?, state, &time]),
+                Roblox => p.run(&["team", "quota", "--agent", id(client)?, "--state", state, "--minutes", &time]),
             }
         }
         (Sdd, Team::Propose) => p.run(&["team", "propose"]),

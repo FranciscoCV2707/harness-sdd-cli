@@ -1,0 +1,51 @@
+"""Run against local checkouts of both upstream projects. No model or account required."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("template", type=Path)
+    parser.add_argument("roblox", type=Path)
+    args = parser.parse_args()
+    binary, sdd, roblox = [p.resolve(strict=True) for p in
+                           (args.binary, args.template, args.roblox)]
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        env = dict(os.environ, HOME=tmp, PYTHONUTF8="1",
+                   GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+
+        def run(root, *argv, parsed=False):
+            result = subprocess.run([binary, *argv], cwd=root, env=env,
+                                    text=True, encoding="utf-8", check=True,
+                                    stdout=subprocess.PIPE, timeout=120)
+            return json.loads(result.stdout) if parsed else result.stdout
+
+        app = base / "demo"
+        run(base, "init", app, "--source", sdd, "--yes")
+        assert run(app, "detect", parsed=True)["adapter"] == "sdd"
+        assert run(app, "snapshot", parsed=True)["schema"] == 1
+        assert "slots" in run(app, "resources", parsed=True)
+        run(app, "skills", "verify")
+        run(app, "team", "plan")
+        print("SDD OK")
+
+        game = base / "faro"
+        run(base, "init", game, "--source", roblox, "--plan",
+            roblox / "examples/plans/cooperativo.json", "--yes")
+        assert run(game, "detect", parsed=True)["adapter"] == "roblox"
+        assert len(run(game, "status", "--json", parsed=True)) == 3
+        assert run(game, "snapshot", parsed=True)["total"] == 3
+        assert "profile" in run(game, "resources", parsed=True)
+        run(game, "skills", "audit", parsed=True)
+        run(game, "plan", parsed=True)
+        print("Roblox OK")
+
+
+if __name__ == "__main__":
+    main()

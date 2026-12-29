@@ -1,0 +1,68 @@
+name: Rust
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # Hosted runners are free on public repositories. Private clones run locally.
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: rustup default stable
+      - name: Review the initial dependency lock and rustfmt output
+        if: runner.os == 'Linux' && github.event_name == 'push' && hashFiles('Cargo.lock') == ''
+        shell: bash
+        run: |
+          cargo generate-lockfile
+          cargo fmt --all
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for path in [Path('Cargo.lock'), *Path('src').glob('*.rs'), Path('tests/cli.rs')]:
+              value = path.read_text(encoding='utf-8')
+              for i in range(0, len(value), 2000):
+                  print("RUST_REVIEW " + json.dumps([str(path), i, value[i:i+2000]]))
+          PY
+          git restore -- src tests/cli.rs
+      - run: cargo test --all-targets
+      - run: cargo clippy --all-targets
+      - name: Build CLI
+        run: cargo build --bin harness
+      - name: Test interactive terminal
+        if: runner.os == 'Linux'
+        run: python3 tests/tui_pty.py target/debug/harness
+      - name: Check public adapters at audited revisions
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          checkout_ref() {
+            git init -q "$RUNNER_TEMP/$1"
+            git -C "$RUNNER_TEMP/$1" fetch --depth=1 "https://github.com/$2.git" "$3"
+            git -C "$RUNNER_TEMP/$1" checkout --detach "$3"
+          }
+          checkout_ref sdd AlexisSM377/harness-ssd-template fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7
+          checkout_ref roblox FranciscoCV2707/roblox-sdd-harness 1294212ee7ce0515e3ea469af25d2651acd42bf8
+          python3 tests/contracts.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"

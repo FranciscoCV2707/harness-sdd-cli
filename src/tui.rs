@@ -24,7 +24,7 @@ struct View {
     commands: Vec<Entry>,
     choice: usize,
     actions: bool,
-    confirm: bool,
+    confirm: Option<Vec<String>>,
     live: bool,
     scroll: u16,
     info: Vec<String>,
@@ -35,7 +35,7 @@ impl View {
     fn new(p: &Project, live: bool) -> Self {
         let mut view = Self {
             rows: vec![], index: 0, commands: entries(p.kind), choice: 0,
-            actions: false, confirm: false, live, scroll: 0, info: vec![], error: None,
+            actions: false, confirm: None, live, scroll: 0, info: vec![], error: None,
         };
         view.read(p);
         view
@@ -113,7 +113,8 @@ impl View {
             detail.push(format!("Ejecutar → {}", args.join(" ")));
             detail.push("Se usará el código de este proyecto.".into());
         } else if let Some(row) = self.rows.get(self.index) {
-            detail.push(title(row));
+            let prefix = row["external_id"].as_str().map(|s| format!("{} · ", clean(s))).unwrap_or_default();
+            detail.push(format!("{prefix}{}", title(row)));
             if let Some(text) = row["description"].as_str() {
                 detail.push(clean(text));
             }
@@ -133,10 +134,10 @@ impl View {
             .block(Block::bordered().title(" Detalle ").border_style(Style::default().fg(MINT)))
             .scroll((self.scroll, 0)).wrap(Wrap { trim: false });
         frame.render_widget(text, right);
-        let tip = if self.confirm {
-            format!("¿Ejecutar {}?  s confirmar · Esc cancelar", self.commands[self.choice].1.join(" "))
+        let tip = if let Some(args) = &self.confirm {
+            format!("s confirmar · Esc cancelar\nEjecutar {}", args.join(" "))
         } else {
-            " Tab tareas/acciones · ↑↓ elegir · Enter abrir\n l en vivo · r actualizar · PgUp/PgDn · q salir".to_string()
+            " Tab tareas/acciones · ↑↓ elegir · Enter abrir\n l en vivo · r refrescar · b encargo · PgUp/PgDn · q salir".to_string()
         };
         frame.render_widget(Paragraph::new(tip).style(Style::default().fg(GOLD)), foot);
     }
@@ -206,17 +207,32 @@ fn session(terminal: &mut DefaultTerminal, p: &Project, mut view: View, interval
             continue;
         }
         dirty = true;
-        let Event::Key(key) = event::read()? else { continue };
+        let key = match event::read()? {
+            Event::Resize(_, _) => {
+                view.confirm = None;
+                continue;
+            }
+            Event::Key(k) => k,
+            _ => continue,
+        };
         if key.kind != KeyEventKind::Press {
             continue;
         }
         if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
             break;
         }
-        if view.confirm {
-            view.confirm = false;
+        let (width, height) = crossterm::terminal::size()?;
+        if width < 54 || height < 13 {
+            view.confirm = None;
+            if matches!(key.code, KeyCode::Char('q') | KeyCode::Esc) {
+                break;
+            }
+            continue;
+        }
+        if let Some(args) = view.confirm.take() {
             if key.code == KeyCode::Char('s') {
-                invoke(p, terminal, view.commands[view.choice].1)?;
+                let values = args.iter().map(String::as_str).collect::<Vec<_>>();
+                invoke(p, terminal, &values)?;
                 next = Instant::now();
             }
             continue;
@@ -229,8 +245,31 @@ fn session(terminal: &mut DefaultTerminal, p: &Project, mut view: View, interval
                 view.actions = !view.actions;
                 view.scroll = 0;
             }
-            KeyCode::Enter if view.actions => view.confirm = true,
-            KeyCode::Enter => view.actions = true,
+            KeyCode::Enter if view.actions => {
+                view.confirm = Some(view.commands[view.choice].1.iter().map(|s| s.to_string()).collect());
+            }
+            KeyCode::Enter => {
+                view.actions = true;
+                view.scroll = 0;
+            }
+            KeyCode::Char('b') if !view.actions => {
+                if let Some(row) = view.rows.get(view.index) {
+                    let key = if p.kind == crate::project::Kind::Roblox {
+                        row["external_id"].as_str().or_else(|| row["name"].as_str())
+                    } else {
+                        row["name"].as_str()
+                    };
+                    if let Some(id) = key.filter(|s| crate::team::id(s).is_ok()) {
+                        let args = match p.kind {
+                            crate::project::Kind::Sdd => vec!["context", id],
+                            crate::project::Kind::Roblox => vec!["brief", id, "--agent", "codex", "--role", "spec", "--offline"],
+                        };
+                        view.confirm = Some(args.into_iter().map(String::from).collect());
+                    } else {
+                        view.error = Some("La tarea no tiene un identificador válido para brief".into());
+                    }
+                }
+            }
             KeyCode::PageDown => view.scroll = view.scroll.saturating_add(4),
             KeyCode::PageUp => view.scroll = view.scroll.saturating_sub(4),
             KeyCode::Char('r') => next = Instant::now(),

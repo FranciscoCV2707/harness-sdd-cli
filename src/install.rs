@@ -82,6 +82,10 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
             ensure!(!dst.join("scripts/harness").exists() && !dst.join("harness.py").exists(),
                 "Ya existe un harness. Usa update para consultar la actualización");
             init_git = !dst.join(".git").exists();
+            if init_git {
+                ensure!(!dst.ancestors().skip(1).any(|dir| dir.join(".git").exists()),
+                    "El destino está dentro de un repositorio. Elige su raíz u otra carpeta");
+            }
             cmd = Command::new("bash");
             local(&mut cmd).current_dir(&src).arg("apply-template.sh");
             if !opt.yes {

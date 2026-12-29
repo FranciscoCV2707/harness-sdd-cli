@@ -1,0 +1,72 @@
+"""Exercise the real terminal on a simulated project with no installed agent."""
+import fcntl
+import os
+from pathlib import Path
+import pty
+import select
+import struct
+import sys
+import tempfile
+import termios
+import time
+
+
+def main():
+    exe = str(Path(sys.argv[1]).resolve(strict=True))
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / "scripts").mkdir()
+        (root / "feature_list.json").write_text('[{"name":"faro","status":"pending"}]')
+        (root / "init.config.sh").touch()
+        (root / "scripts/harness").write_text('touch unexpected\n')
+        pid, master = pty.fork()
+        if pid == 0:
+            fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", 26, 100, 0, 0))
+            os.chdir(root)
+            os.environ["TERM"] = "xterm-256color"
+            os.execv(exe, [exe, "tui"])
+
+        def expect(part):
+            stop = time.monotonic() + 6
+            output = b""
+            while time.monotonic() < stop:
+                ready, _, _ = select.select([master], [], [], 0.2)
+                if ready:
+                    output += os.read(master, 16384)
+                    if part in output:
+                        return
+            raise AssertionError((part, output[-500:]))
+
+        done = False
+        try:
+            expect(b"faro")
+            os.write(master, b"\t")
+            expect(b"Acciones")
+            os.write(master, b"\r")
+            expect(b"confi")
+            os.write(master, b"n")
+            time.sleep(0.15)
+            os.write(master, b"q")
+            expect(b"\x1b[?1049l")
+            for _ in range(100):
+                child, status = os.waitpid(pid, os.WNOHANG)
+                if child:
+                    done = True
+                    assert os.waitstatus_to_exitcode(status) == 0
+                    break
+                time.sleep(0.02)
+            assert done
+            assert not (root / "unexpected").exists()
+            print("Ratatui PTY OK")
+        finally:
+            os.close(master)
+            if not done:
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+                os.waitpid(pid, 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,14 @@
+# Cambios
+
+| Versión | Cambio principal |
+| --- | --- |
+| 1.0.0 | Pruebas de integración, CI, documentación y controles de terminal |
+| 0.9.0 | Recuperar sesiones, previsualizar cambios y enumerar proyectos |
+| 0.8.0 | Diagnosticar, comprobar, consultar Git y GitHub Actions |
+| 0.7.0 | Separar cuotas declaradas, tokens, recibos y presupuesto |
+| 0.6.0 | Buscar, verificar y gestionar guías locales |
+| 0.5.0 | Elegir rendimiento por invocación sin confundirlo con calidad |
+| 0.4.0 | Planificar equipos y controlar el lanzamiento de agentes |
+| 0.3.0 | Navegar con Ratatui y consultar estado en segundo plano |
+| 0.2.0 | Instalar desde clones locales con previsualización |
+| 0.1.0 | Detectar ambos adaptadores, leer tareas y consultar estado |

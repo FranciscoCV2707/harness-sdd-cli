@@ -110,3 +110,28 @@ pub fn lines(v: &Value, kind: Kind) -> Vec<String> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn report_does_not_invent_payment_or_quota() {
+        let empty = json!({"resources":{}, "tasks":[], "billing":null});
+        let message = lines(&empty, Kind::Roblox).join(" ");
+        assert!(message.contains("Sin datos"));
+        assert!(!message.contains("USD 0"));
+        let input = json!({
+            "resources":{"pause_reason":"disk"},
+            "subscriptions":{"codex":{"declared":"incluida","windows":[]}},
+            "billing":{"billed_micro_usd":125000, "pending":2, "complete":false},
+            "warnings":["aviso\u{001b}[31m"]
+        });
+        let output = lines(&input, Kind::Sdd).join(" ");
+        for expected in ["sin lectura", "USD 0.125000", "pendientes 2", "disk"] {
+            assert!(output.contains(expected));
+        }
+        assert!(!output.contains('\u{001b}'));
+    }
+}

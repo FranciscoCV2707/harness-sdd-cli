@@ -120,7 +120,17 @@ enum Action {
     },
     /// SDD. Detener un agente específico conservando su copia
     Stop { id: String },
-    // commands
+    /// Resumen de tarea SDD o encargo Roblox sin llamadas a modelos
+    Brief {
+        id: String,
+        #[arg(long, default_value = "codex", value_parser = ["claude", "codex", "opencode", "antigravity"])]
+        agent: String,
+    },
+    /// Comparar cuatro arenas locales en Roblox, sin pedir generación externa
+    Compare {
+        #[arg(long, default_value_t = 42)]
+        seed: u32,
+    },
 }
 
 fn local_tool(p: &Project, program: &str, args: &[&str]) -> Result<i32> {
@@ -232,7 +242,14 @@ fn app(cli: Cli) -> Result<i32> {
             anyhow::ensure!(p.kind == Kind::Sdd, "En Roblox revisa team status antes de recover");
             return p.run(&["team", "stop", team::id(&id)?]);
         }
-        // dispatch
+        Action::Brief { id, agent } => return match p.kind {
+            Kind::Sdd => p.run(&["context", team::id(&id)?]),
+            Kind::Roblox => p.run(&["brief", team::id(&id)?, "--agent", &agent, "--role", "spec", "--offline"]),
+        },
+        Action::Compare { seed } => {
+            anyhow::ensure!(p.kind == Kind::Roblox, "La comparación de arenas requiere Roblox");
+            return p.run(&["gamekit", "compare", "--seed", &seed.to_string(), "--units", "4"]);
+        }
     }
     Ok(0)
 }
