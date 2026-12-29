@@ -1,5 +1,9 @@
 mod project;
 mod install;
+mod tui;
+mod snapshot;
+mod menu;
+use std::io::{self, IsTerminal};
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -35,6 +39,15 @@ enum Action {
     },
     /// Instalar una plantilla de confianza desde un clon local
     Init(install::Install),
+    /// Pantalla interactiva. --live ejecuta lecturas en un proyecto de confianza
+    Tui {
+        #[arg(long)]
+        live: bool,
+        #[arg(long, default_value_t = 15, value_parser = clap::value_parser!(u64).range(5..=3600))]
+        interval: u64,
+    },
+    /// Datos de monitorización nativos
+    Snapshot,
     // commands
 }
 
@@ -44,7 +57,13 @@ fn app(cli: Cli) -> Result<i32> {
     }
     // preflight
     let p = Project::find(&cli.project, cli.kind)?;
-    let command = cli.command.unwrap_or(Action::Board { json: false });
+    let command = cli.command.unwrap_or_else(|| {
+        if io::stdin().is_terminal() && io::stdout().is_terminal() {
+            Action::Tui { live: false, interval: 15 }
+        } else {
+            Action::Board { json: false }
+        }
+    });
     match command {
         Action::Detect => println!("{}", p.description()),
         Action::Board { json } => {
@@ -65,6 +84,8 @@ fn app(cli: Cli) -> Result<i32> {
             return p.run(&["status"]);
         }
         Action::Init(_) => unreachable!(),
+        Action::Tui { live, interval } => return tui::run(&p, live, interval),
+        Action::Snapshot => println!("{}", snapshot::fetch(&p)?),
         // dispatch
     }
     Ok(0)

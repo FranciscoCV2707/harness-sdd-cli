@@ -1,0 +1,89 @@
+use crate::project::{clean, Kind, Project};
+use anyhow::{bail, ensure, Context, Result};
+use serde_json::Value;
+use std::io::Read;
+use std::process::Stdio;
+use std::thread;
+use std::time::{Duration, Instant};
+
+const LIMIT: u64 = 4 * 1024 * 1024;
+
+pub fn fetch(p: &Project) -> Result<Value> {
+    let op = match p.kind {
+        Kind::Sdd => "status",
+        Kind::Roblox => "panel",
+    };
+    let mut child = p.command().args([op, "--json"])
+        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
+        .spawn().context("No se pudo iniciar el diagnóstico")?;
+    let stream = child.stdout.take().context("Salida no disponible")?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        let mut data = Vec::new();
+        let result = stream.take(LIMIT + 1).read_to_end(&mut data).map(|_| data);
+        let _ = tx.send(result);
+    });
+    let begin = Instant::now();
+    let state = loop {
+        if let Some(s) = child.try_wait()? {
+            break s;
+        }
+        if begin.elapsed() > Duration::from_secs(15) {
+            let _ = child.kill();
+            let _ = child.wait();
+            bail!("Consulta agotada (15 s)");
+        }
+        thread::sleep(Duration::from_millis(50));
+    };
+    ensure!(state.success(), "Consulta fallida ({state}). Ejecuta harness doctor");
+    let data = rx.recv_timeout(Duration::from_secs(1)).context("Salida incompleta")??;
+    ensure!(data.len() as u64 <= LIMIT, "Respuesta mayor de 4 MiB");
+    let v: Value = serde_json::from_slice(&data).context("Respuesta JSON inválida")?;
+    ensure!(v["tasks"].is_array() && v["resources"].is_object(), "Panel incompatible");
+    if p.kind == Kind::Sdd {
+        ensure!(v["schema"] == 1, "Versión de panel SDD desconocida");
+    }
+    Ok(v)
+}
+
+fn field(v: &Value) -> String {
+    match v {
+        Value::String(s) => clean(s),
+        Value::Number(n) => n.to_string(),
+        Value::Bool(b) => b.to_string(),
+        _ => "—".to_string(),
+    }
+}
+
+pub fn lines(v: &Value, kind: Kind) -> Vec<String> {
+    let mut out = vec![];
+    let r = &v["resources"];
+    match kind {
+        Kind::Sdd => {
+            out.push(format!("CPU {} · carga 1m {} · RAM libre {} MiB",
+                field(&r["cpu_count"]), field(&r["load_1m"]), field(&r["ram_available_mib"])));
+            out.push(format!("Disco {} MiB · plazas {}/{}", field(&r["project_free_mib"]),
+                field(&r["occupied"]), field(&r["limit"])));
+            if !r["pause_reason"].is_null() {
+                out.push(format!("Pausa · {}", field(&r["pause_reason"])));
+            }
+        }
+        Kind::Roblox => {
+            out.push(format!("CPU {}% · {} núcleos · RAM libre {} MiB",
+                field(&r["cpu_pct"]), field(&r["cores"]), field(&r["available_mib"])));
+            out.push(format!("Disco {} GiB · cobertura del plan {}%", field(&r["free_gib"]),
+                field(&v["plan"]["percent"])));
+        }
+    }
+    // detail
+    for task in v["tasks"].as_array().into_iter().flatten() {
+        if task["agent"] != "-" {
+            let key = if kind == Kind::Sdd { "status" } else { "state" };
+            out.push(format!("{} · {} · {}", field(&task["agent"]), field(&task["task"]), field(&task[key])));
+        }
+    }
+    for msg in v["warnings"].as_array().into_iter().flatten() {
+        out.push(field(msg));
+    }
+    out
+}
