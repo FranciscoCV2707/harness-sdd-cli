@@ -273,7 +273,7 @@ fn origin(kind: Kind) -> (&'static str, &'static str) {
         ),
         Kind::Roblox => (
             "https://github.com/FranciscoCV2707/roblox-sdd-harness.git",
-            "4f045c978bf306c9b14a3b7c66200c86815168c2",
+            "6fcfc280183e8b8ddec804df68c3dfd788604fc9",
         ),
     }
 }
