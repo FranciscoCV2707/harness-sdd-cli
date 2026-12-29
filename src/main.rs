@@ -1,4 +1,5 @@
 mod project;
+mod maintenance;
 mod skills;
 mod team;
 mod install;
@@ -96,6 +97,29 @@ enum Action {
     Git,
     /// Consultar las últimas cinco ejecuciones de Actions mediante gh
     Ci,
+    /// Enumerar proyectos instalados en las carpetas hijas de -C
+    Projects,
+    /// Ver los cambios desde un clon local o aplicar la actualización SDD
+    Update {
+        #[arg(long)]
+        source: PathBuf,
+        #[arg(long)]
+        apply: bool,
+    },
+    /// Conciliar una tarea SDD o retirar una reserva de Roblox ya detenida
+    Recover {
+        id: String,
+        #[arg(long)]
+        stopped: bool,
+    },
+    /// SDD. Reanudar una tarea detenida por el titular
+    Resume {
+        id: String,
+        #[arg(long)]
+        included: bool,
+    },
+    /// SDD. Detener un agente específico conservando su copia
+    Stop { id: String },
     // commands
 }
 
@@ -109,7 +133,9 @@ fn app(cli: Cli) -> Result<i32> {
     if let Some(Action::Init(opt)) = &cli.command {
         return install::run(&cli.project, cli.kind, opt);
     }
-    // preflight
+    if let Some(Action::Projects) = &cli.command {
+        return maintenance::projects(&cli.project);
+    }
     let mut p = Project::find(&cli.project, cli.kind)?;
     p.power = cli.power;
     let command = cli.command.unwrap_or_else(|| {
@@ -194,6 +220,18 @@ fn app(cli: Cli) -> Result<i32> {
         Action::Git => return local_tool(&p, "git", &["status", "--short", "--branch"]),
         Action::Ci => return local_tool(&p, "gh", &["run", "list", "--limit", "5", "--json",
             "headBranch,headSha,displayTitle,status,conclusion,url"]),
+        Action::Projects => unreachable!(),
+        Action::Update { source, apply } => return maintenance::update(&p, &cli.project.join(source), apply),
+        Action::Recover { id, stopped } => return maintenance::recover(&p, &id, stopped),
+        Action::Resume { id, included } => {
+            anyhow::ensure!(p.kind == Kind::Sdd && included,
+                "Reanudar exige SDD y --included tras comprobar el plan");
+            return p.run(&["team", "start", team::id(&id)?]);
+        }
+        Action::Stop { id } => {
+            anyhow::ensure!(p.kind == Kind::Sdd, "En Roblox revisa team status antes de recover");
+            return p.run(&["team", "stop", team::id(&id)?]);
+        }
         // dispatch
     }
     Ok(0)

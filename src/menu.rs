@@ -26,6 +26,7 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Informe de pruebas", &["report"]));
             sections.push(("Rama de trabajo", &["branch"]));
             sections.push(("Integrar localmente", &["publish"]));
+            sections.push(("Vista previa de limpieza", &["team", "cleanup", "--dry-run"]));
             // sdd
         }
         Kind::Roblox => {
