@@ -14,7 +14,13 @@ fn describe(p: &Project) -> Result<Value> {
         let n = count.entry(key).or_insert(json!(0));
         *n = json!(n.as_u64().unwrap_or(0) + 1);
     }
-    Ok(json!({"total":rows.len(),"done":done,"active":active,"by_status":count}))
+    let mut result = json!({"total":rows.len(),"done":done,"active":active,"by_status":count});
+    if let Ok(history) = crate::journal::summary(p) {
+        if history["cycles"] != 0 || history["uncertain"] != 0 {
+            result["history"] = history;
+        }
+    }
+    Ok(result)
 }
 
 pub fn fleet(base: &Path) -> Result<i32> {

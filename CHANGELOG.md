@@ -2,6 +2,9 @@
 
 | Versión | Cambio principal |
 | --- | --- |
+| 1.9.0 | Ciclos nocturnos, auditoría opcional y reparto acotado sin reenvío automático |
+| 1.8.0 | Ajuste de concurrencia para pruebas y nuevas implementaciones con doble lectura de cuotas |
+| 1.7.0 | Historial local por proyecto, reservas duraderas y reconexión de eventos |
 | 1.6.0 | Ratatui multiproyecto con bandeja, reparto, informes y cuotas bajo demanda |
 | 1.5.0 | Eventos de Herdr, recuperación por lectura nueva y foco de bloqueos |
 | 1.4.0 | Supervisión de Herdr por sesión local o perfil remoto |

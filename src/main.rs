@@ -1,9 +1,11 @@
 mod factory;
 mod herdr;
 mod install;
+mod journal;
 mod maintenance;
 mod menu;
 mod monitor;
+mod night;
 mod overview;
 mod project;
 mod routing;
@@ -122,7 +124,20 @@ enum Action {
     /// Resumen JSON de todos los tableros hijos, sin llamar a scripts
     Fleet,
     /// Distribución propuesta según cuotas, especialidad, dependencias y recursos
-    Route,
+    Route {
+        /// Mostrar solo los roles y clientes admitidos por night
+        #[arg(long)]
+        native: bool,
+    },
+    /// Supervisión acotada con auditoría, pruebas y reparto opcionales
+    Night(night::Night),
+    /// Historial local. Retirar una reserva solo tras una conciliación manual
+    History {
+        #[arg(long, requires = "reviewed")]
+        clear: Option<String>,
+        #[arg(long, requires = "clear")]
+        reviewed: bool,
+    },
     /// Intervenciones pendientes, avisos y recibos en el panel nativo
     Inbox {
         #[command(flatten)]
@@ -333,7 +348,19 @@ fn app(cli: Cli) -> Result<i32> {
             )
         }
         Action::Projects | Action::Fleet => unreachable!(),
-        Action::Route => println!("{}", routing::plan(&p, &snapshot::fetch(&p)?)?),
+        Action::Night(opts) => return night::supervise(&p, opts),
+        Action::History { clear, reviewed } => {
+            return journal::history(&p, clear.as_deref(), reviewed)
+        }
+        Action::Route { native } => {
+            let data = snapshot::fetch(&p)?;
+            let plan = if native {
+                routing::executable(&p, &data)?
+            } else {
+                routing::plan(&p, &data)?
+            };
+            println!("{plan}")
+        }
         Action::Inbox { target } => {
             let agents = if target.session.is_some() || target.machine.is_some() {
                 herdr::snapshot(&p, &target)?

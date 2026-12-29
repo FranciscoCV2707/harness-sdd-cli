@@ -19,6 +19,7 @@ pub enum Page {
     Pace,
     Usage,
     Accounts,
+    History,
 }
 
 impl Page {
@@ -31,6 +32,7 @@ impl Page {
             'd' => Self::Pace,
             'u' => Self::Usage,
             'a' => Self::Accounts,
+            'y' => Self::History,
             _ => return None,
         })
     }
@@ -43,12 +45,13 @@ impl Page {
             Self::Pace => " OpenFactory · entregas ",
             Self::Usage => " OpenFactory · consumo local ",
             Self::Accounts => " OpenFactory · cuentas ",
+            Self::History => " Historial local ",
         }
     }
-    fn factory(self) -> bool {
+    fn report(self) -> bool {
         matches!(
             self,
-            Self::Audit | Self::Pace | Self::Usage | Self::Accounts
+            Self::Audit | Self::Pace | Self::Usage | Self::Accounts | Self::History
         )
     }
 }
@@ -109,7 +112,7 @@ impl Monitor {
     }
     pub fn open(&mut self, p: &Project, page: Page, force: bool) {
         self.page = Some(page);
-        if !page.factory() || self.report.is_some() {
+        if !page.report() || self.report.is_some() {
             return;
         }
         if !force
@@ -124,6 +127,7 @@ impl Monitor {
         self.report = Some((
             page,
             worker(move || match page {
+                Page::History => crate::journal::summary(&p),
                 Page::Audit => factory::audit(&p),
                 Page::Pace => factory::pace(&p),
                 Page::Usage => factory::usage(&p, 7),
@@ -151,7 +155,7 @@ impl Monitor {
     }
     pub fn poll(&mut self, p: &Project) -> bool {
         let mut dirty = false;
-        if self.events.is_none() && self.target.session.is_some() {
+        if cfg!(unix) && self.events.is_none() && self.target.session.is_some() {
             self.events = herdr::watch(p, &self.target).ok();
         }
         if let Some(connected) = self.events.as_ref().and_then(|rx| rx.try_iter().last()) {
@@ -159,6 +163,7 @@ impl Monitor {
             if connected {
                 self.refresh = true;
             } else {
+                self.pending = None;
                 self.herdr = Value::Null;
             }
             dirty = true;
@@ -196,6 +201,7 @@ impl Monitor {
         {
             self.report = None;
             let lines = match result {
+                Ok(v) if page == Page::History => crate::journal::lines(&v),
                 Ok(v) => factory::lines(&v),
                 Err(e) => vec![clean(&format!("{e:#}"))],
             };

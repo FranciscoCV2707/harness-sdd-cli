@@ -234,7 +234,7 @@ impl View {
             format!("s confirmar · Esc cancelar\nEjecutar {}", args.join(" "))
         } else {
             if self.live {
-                " Tab tareas/acciones · n proyecto · l local · q salir\n i avisos · h Herdr · p reparto · r actualizar\n f auditoría · d ritmo · u uso · a consultar cuentas".into()
+                " Tab tareas/acciones · n proyecto · l local · q salir\n i avisos · h Herdr · p reparto · y historial · r leer\n f auditoría · d ritmo · u uso · a consultar cuentas".into()
             } else {
                 " Tab tareas/acciones · ↑↓ elegir · Enter abrir\n l en vivo · r refrescar · b encargo · n proyecto\n Re/Av Pág detalle · q salir".into()
             }

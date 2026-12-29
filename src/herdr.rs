@@ -473,11 +473,20 @@ fn observe(
     }
 }
 
+#[cfg(unix)]
+#[derive(Default)]
+struct Subscription {
+    closed: bool,
+    socket: Option<UnixStream>,
+}
+
 /// Dropping an observer interrupts even a completely idle subscription.
 pub struct Events {
     rx: Receiver<bool>,
     #[cfg(unix)]
-    active: Arc<Mutex<Option<UnixStream>>>,
+    active: Arc<Mutex<Subscription>>,
+    #[cfg(unix)]
+    worker: std::thread::Thread,
 }
 
 impl std::ops::Deref for Events {
@@ -490,7 +499,10 @@ impl std::ops::Deref for Events {
 #[cfg(unix)]
 impl Drop for Events {
     fn drop(&mut self) {
-        if let Some(socket) = self.active.lock().unwrap().take() {
+        let mut state = self.active.lock().unwrap();
+        state.closed = true;
+        self.worker.unpark();
+        if let Some(socket) = state.socket.take() {
             let _ = socket.shutdown(std::net::Shutdown::Both);
         }
     }
@@ -513,14 +525,14 @@ pub fn watch(p: &Project, target: &Target) -> Result<Events> {
     let p = p.clone();
     let target = target.clone();
     let (tx, rx) = mpsc::sync_channel(1);
-    let active = Arc::new(Mutex::new(None));
-    let weak = Arc::downgrade(&active);
-    std::thread::Builder::new()
+    let active = Arc::new(Mutex::new(Subscription::default()));
+    let shared = active.clone();
+    let handle = std::thread::Builder::new()
         .name("herdr-events".into())
         .spawn(move || {
             let mut delay = 1;
             let mut disconnected = false;
-            while weak.strong_count() != 0 {
+            while !shared.lock().unwrap().closed {
                 let result = (|| -> Result<()> {
                     let state = query(target.command()?.args(["api", "snapshot"]), 15)?;
                     let request = subscriptions(&p, &target, &state)?;
@@ -529,30 +541,31 @@ pub fn watch(p: &Project, target: &Target) -> Result<Events> {
                     let socket = UnixStream::connect(&path)?;
                     socket.set_write_timeout(Some(Duration::from_secs(3)))?;
                     {
-                        let owner = weak.upgrade().context("El panel se cerró")?;
-                        let mut active = owner.lock().unwrap();
-                        ensure!(weak.strong_count() > 1, "El panel se cerró");
-                        *active = Some(socket.try_clone()?);
+                        let mut state = shared.lock().unwrap();
+                        ensure!(!state.closed, "El panel se cerró");
+                        state.socket = Some(socket.try_clone()?);
                     }
                     observe(socket, &request, &tx, &mut disconnected)
                 })();
-                if let Some(owner) = weak.upgrade() {
-                    owner.lock().unwrap().take();
-                }
+                shared.lock().unwrap().socket.take();
                 if !disconnected && tx.send(false).is_err() {
                     break;
                 }
                 disconnected = true;
                 if result.is_ok() {
                     delay = 1;
-                    std::thread::sleep(Duration::from_millis(200));
+                    std::thread::park_timeout(Duration::from_millis(200));
                 } else {
-                    std::thread::sleep(Duration::from_secs(delay));
+                    std::thread::park_timeout(Duration::from_secs(delay));
                     delay = (delay * 2).min(30);
                 }
             }
         })?;
-    Ok(Events { rx, active })
+    Ok(Events {
+        rx,
+        active,
+        worker: handle.thread().clone(),
+    })
 }
 
 #[cfg(test)]

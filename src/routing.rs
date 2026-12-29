@@ -225,6 +225,14 @@ fn overlaps(occupied: &BTreeSet<String>, path: &str) -> bool {
 }
 
 pub fn plan(p: &Project, snapshot: &Value) -> Result<Value> {
+    distribute(p, snapshot, false)
+}
+
+pub fn executable(p: &Project, snapshot: &Value) -> Result<Value> {
+    distribute(p, snapshot, true)
+}
+
+fn distribute(p: &Project, snapshot: &Value, native_only: bool) -> Result<Value> {
     let board = p.board()?;
     let mut rows = BTreeMap::new();
     for row in &board {
@@ -242,6 +250,7 @@ pub fn plan(p: &Project, snapshot: &Value) -> Result<Value> {
             Kind::Sdd => agent != "antigravity",
             Kind::Roblox => !matches!(agent, "kilo" | "agy"),
         })
+        .filter(|agent| !native_only || eligible(p.kind, snapshot, agent))
         .filter_map(|agent| coverage(p.kind, snapshot, agent).map(|left| (agent, left)))
         .collect();
     let tasks = snapshot["tasks"]
@@ -292,6 +301,8 @@ pub fn plan(p: &Project, snapshot: &Value) -> Result<Value> {
         };
         let reason = if busy.contains(name) {
             "ya en curso o reservada"
+        } else if native_only && spec {
+            "solo se ejecutan implementaciones aprobadas"
         } else if !spec && row["status"] != "spec_ready" {
             "estado no apto"
         } else if !deps_ok {
@@ -459,6 +470,17 @@ mod tests {
         let v = route(Kind::Roblox, board.clone(), &s)?;
         assert_eq!(v["assignments"][0]["agent"], "antigravity");
         assert_eq!(v["assignments"][0]["external_id"], "RBX-003");
+        let tmp = tempfile::tempdir()?;
+        std::fs::write(tmp.path().join("feature_list.json"), board.to_string())?;
+        let native = executable(
+            &Project {
+                root: tmp.path().to_owned(),
+                kind: Kind::Roblox,
+                power: None,
+            },
+            &s,
+        )?;
+        assert_eq!(native["assignments"][0]["agent"], "codex");
         s["plan"]["approved"] = json!(false);
         assert_eq!(route(Kind::Roblox, board, &s)?["assignments"], json!([]));
         Ok(())

@@ -20,7 +20,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         env = dict(os.environ, HOME=tmp, PYTHONUTF8="1",
-                   GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+                   GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0",
+                   HARNESS_STATE_DIR=str(base / "activity"))
 
         def run(root, *argv, parsed=False):
             result = subprocess.run([binary, *argv], cwd=root, env=env,
@@ -35,6 +36,9 @@ def main():
             assert run(app, "snapshot", parsed=True)["schema"] == 1
             assert run(app, "route", parsed=True)["advisory"]
             assert isinstance(run(app, "inbox", parsed=True), list)
+            assert run(app, "night", parsed=True)["total"] >= 0
+            assert run(app, "history", parsed=True)["summary"]["cycles"] == 1
+            assert "facts" in run(app, "factory", "status", "--json", parsed=True)
             assert "slots" in run(app, "resources", parsed=True)
             run(app, "skills", "verify")
             run(app, "team", "plan")
@@ -50,6 +54,10 @@ def main():
         assert run(game, "snapshot", parsed=True)["total"] == 3
         assert run(game, "route", parsed=True)["advisory"]
         assert isinstance(run(game, "inbox", parsed=True), list)
+        assert run(game, "route", "--native", parsed=True)["assignments"] == []
+        assert run(game, "night", parsed=True)["total"] == 3
+        assert run(game, "history", parsed=True)["summary"]["cycles"] == 1
+        assert run(game, "factory", "status", "--json", parsed=True)["facts"][0]["value"] == 3
         assert "profile" in run(game, "resources", parsed=True)
         run(game, "skills", "audit", parsed=True)
         run(game, "plan", parsed=True)
