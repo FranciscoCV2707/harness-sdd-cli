@@ -14,6 +14,10 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Recursos compartidos", &["resources"]));
             sections.push(("Rigor y controles", &["profile"]));
             sections.push(("Inventario de copias", &["team", "inventory"]));
+            sections.push(("Catálogo de skills", &["skills", "list"]));
+            sections.push(("Auditar contexto", &["skills", "audit"]));
+            sections.push(("Verificar skills", &["skills", "verify"]));
+            sections.push(("Revisar copias", &["skills", "sync-clients", "--check"]));
             // sdd
         }
         Kind::Roblox => {
@@ -24,6 +28,8 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Cola y bloqueos", &["queue", "show"]));
             sections.push(("Rendimiento", &["perf", "status"]));
             sections.push(("Medición anterior", &["perf", "report"]));
+            sections.push(("Catálogo de guías", &["skills", "--list", "--offline"]));
+            sections.push(("Auditar guías", &["skills", "--audit", "--offline"]));
             // rbx
         }
     }

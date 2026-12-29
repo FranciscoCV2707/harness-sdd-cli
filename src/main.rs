@@ -1,4 +1,5 @@
 mod project;
+mod skills;
 mod team;
 mod install;
 mod tui;
@@ -61,6 +62,9 @@ enum Action {
     Resources,
     /// Rigor de SDD o ajuste persistente de rendimiento en Roblox
     Profile { name: Option<String> },
+    /// Catálogo, búsqueda local e integridad
+    #[command(subcommand)]
+    Skills(skills::Skills),
     // commands
 }
 
@@ -117,6 +121,7 @@ fn app(cli: Cli) -> Result<i32> {
                 p.run(&["perf", "set", s]),
             _ => anyhow::bail!("Perfil desconocido para este proyecto. Consulta harness profile"),
         },
+        Action::Skills(op) => return skills::run(&p, op),
         // dispatch
     }
     Ok(0)
