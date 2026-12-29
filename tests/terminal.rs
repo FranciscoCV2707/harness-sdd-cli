@@ -51,7 +51,15 @@ impl Fixture {
     }
 
     fn output(&self, kind: &str, args: &[&str]) -> Result<Output> {
-        Ok(self.command(kind).args(args).output()?)
+        let mut command = self.command(kind);
+        command.args(args);
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(command.output());
+        });
+        Ok(rx
+            .recv_timeout(Duration::from_secs(15))
+            .with_context(|| format!("Tiempo agotado en terminal {kind} {args:?}"))??)
     }
 
     fn json(&self, kind: &str, args: &[&str]) -> Result<Value> {

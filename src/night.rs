@@ -45,6 +45,23 @@ pub struct Night {
     max_starts: u16,
 }
 
+pub fn one_proposal(p: &Project) -> Result<i32> {
+    supervise(
+        p,
+        Night {
+            cycles: 1,
+            interval: 60,
+            session: None,
+            check: false,
+            audit: true,
+            retries: 0,
+            dispatch: true,
+            included: true,
+            max_starts: 1,
+        },
+    )
+}
+
 fn command(p: &Project, jobs: u64) -> Command {
     let mut cmd = p.command();
     for key in [

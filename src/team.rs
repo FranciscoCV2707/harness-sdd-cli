@@ -28,6 +28,9 @@ pub enum Team {
         /// Confirma que hay cuota incluida y recargas desactivadas
         #[arg(long)]
         included: bool,
+        /// Usar el coordinador anterior del harness, que requiere Herdr
+        #[arg(long)]
+        legacy: bool,
     },
 }
 
@@ -107,10 +110,13 @@ pub fn run(p: &Project, action: Team) -> Result<i32> {
         }
         (Sdd, Team::Propose) => p.run(&["team", "propose"]),
         (Roblox, Team::Propose) => p.run(&["crew", "start"]),
-        (_, Team::Run { included }) => {
+        (_, Team::Run { included, legacy }) => {
             ensure!(included, "Primero comprueba la cuota, desactiva pagos adicionales y revisa team plan. \
                 Solo si está cubierto, usa team run --included. Se enviará contexto a los clientes elegidos.");
             preflight(p)?;
+            if !legacy {
+                return crate::night::one_proposal(p);
+            }
             match p.kind {
                 Sdd => p.run(&["team", "run"]),
                 Roblox => p.run(&["crew", "start", "--execute"]),
@@ -131,10 +137,16 @@ mod tests {
                 kind,
                 root: ".".into(),
             };
-            assert!(run(&p, Team::Run { included: false })
-                .unwrap_err()
-                .to_string()
-                .contains("--included"));
+            assert!(run(
+                &p,
+                Team::Run {
+                    included: false,
+                    legacy: false
+                }
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("--included"));
         }
         assert!(id("RBX-001").is_ok());
         for bad in ["--execute", "a\nb", "../repo", "x;cmd", ""] {

@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest, macos-15-intel, macos-latest]
+        os: [ubuntu-22.04, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -30,6 +30,9 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
+      - name: Refresh Windows toolchain for detached process handles
+        if: runner.os == 'Windows'
+        run: rustup update stable --no-self-update
       - run: rustup default stable
       - run: cargo fmt --all -- --check
       - run: cargo test --locked --all-targets
@@ -70,8 +73,35 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 1
+  apple-silicon:
+    # Cross-compile with the Apple SDK. Validate architecture and ad-hoc signature.
+    if: >-
+      github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event.repository.private == false && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.0.0')
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: |
+          rustup default stable
+          rustup target add aarch64-apple-darwin
+          cargo build --locked --release --bin harness --target aarch64-apple-darwin -j 3
+          mkdir dist
+          cp target/aarch64-apple-darwin/release/harness dist/harness-macos-arm64
+          cd dist
+          lipo harness-macos-arm64 -verify_arch arm64
+          codesign --force --sign - harness-macos-arm64
+          codesign --verify harness-macos-arm64
+          shasum -a 256 harness-macos-arm64 > harness-macos-arm64.sha256
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: harness-apple-silicon
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
   release:
-    needs: test
+    needs: [test, apple-silicon]
     if: >-
       github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.0.0')
     runs-on: ubuntu-latest

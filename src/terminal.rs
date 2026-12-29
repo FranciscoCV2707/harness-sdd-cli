@@ -230,7 +230,9 @@ pub fn start(p: &Project, name: &str) -> Result<Value> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0000_0008 | 0x0000_0200); // detached, new process group
+        // Never retain the caller's output pipes in the detached supervisor.
+        cmd.creation_flags(0x0000_0008 | 0x0000_0200)
+            .inherit_handles(false);
     }
     let mut owner = cmd.spawn()?;
     let deadline = std::time::Instant::now() + Duration::from_secs(5);

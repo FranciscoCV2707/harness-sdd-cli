@@ -76,14 +76,30 @@ fn open(p: &Project) -> Result<(Shell, Console)> {
         revision: 1,
         activity: journal::now()?,
     }));
+    let (keys, rx) = mpsc::sync_channel::<Vec<u8>>(16);
+    #[cfg(windows)]
+    let cursor = keys.clone();
     let reader = view.clone();
     thread::spawn(move || {
         let mut buf = [0; 8192];
+        #[cfg(windows)]
+        let mut initial = Vec::<u8>::new();
         loop {
             match output.read(&mut buf) {
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
+                    // ConPTY requests the initial cursor position. It can block
+                    // before cmd.exe prints its first prompt without a response.
+                    #[cfg(windows)]
+                    if initial.len() < 2048 {
+                        let len = (2048 - initial.len()).min(n);
+                        initial.extend_from_slice(&buf[..len]);
+                        if initial.windows(4).any(|s| s == b"\x1b[6n") {
+                            let _ = cursor.try_send(b"\x1b[1;1R".to_vec());
+                            initial.resize(2048, 0);
+                        }
+                    }
                     let Ok(mut view) = reader.lock() else { break };
                     view.parser.process(&buf[..n]);
                     view.revision += 1;
@@ -93,7 +109,7 @@ fn open(p: &Project) -> Result<(Shell, Console)> {
         }
     });
     // A child that stops reading must never block the supervisor or the stop command.
-    let (keys, rx) = mpsc::sync_channel::<Vec<u8>>(16);
+
     thread::spawn(move || {
         for data in rx {
             if input.write_all(&data).and_then(|_| input.flush()).is_err() {
