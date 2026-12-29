@@ -88,7 +88,7 @@ fn percent(v: &Value) -> Option<f64> {
 
 // Un porcentaje ausente queda en cero en el orden de preferencia, nunca
 // representa un 100 %. La declaración vigente es obligatoria en ambos casos.
-fn coverage(kind: Kind, snapshot: &Value, client: &str) -> Option<f64> {
+pub(crate) fn coverage(kind: Kind, snapshot: &Value, client: &str) -> Option<f64> {
     match kind {
         Kind::Sdd => {
             let q = &snapshot["subscriptions"][client];
@@ -233,6 +233,7 @@ pub fn executable(p: &Project, snapshot: &Value) -> Result<Value> {
 }
 
 fn distribute(p: &Project, snapshot: &Value, native_only: bool) -> Result<Value> {
+    let preferences = crate::roles::preferences(p)?;
     let board = p.board()?;
     let mut rows = BTreeMap::new();
     for row in &board {
@@ -250,8 +251,12 @@ fn distribute(p: &Project, snapshot: &Value, native_only: bool) -> Result<Value>
             Kind::Sdd => agent != "antigravity",
             Kind::Roblox => !matches!(agent, "kilo" | "agy"),
         })
-        .filter(|agent| !native_only || eligible(p.kind, snapshot, agent))
+        .filter(|agent| {
+            !native_only
+                || (matches!(*agent, "codex" | "claude") && eligible(p.kind, snapshot, agent))
+        })
         .filter_map(|agent| coverage(p.kind, snapshot, agent).map(|left| (agent, left)))
+        .filter(|(_, left)| !native_only || *left == 0. || *left >= 10.)
         .collect();
     let tasks = snapshot["tasks"]
         .as_array()
@@ -330,21 +335,31 @@ fn distribute(p: &Project, snapshot: &Value, native_only: bool) -> Result<Value>
         } else if pool.is_empty() {
             "sin cliente libre con cuota incluida declarada"
         } else {
-            let (preferred, topic) = specialty(row, p.kind);
+            let (default, topic) = specialty(row, p.kind);
+            let role = if spec { "spec" } else { "implement" };
+            let area = match default {
+                "agy" | "antigravity" => "design",
+                "opencode" => "test",
+                _ => role,
+            };
+            let explicit = preferences[area].as_str().or(preferences[role].as_str());
+            let preferred = explicit.unwrap_or(default);
             let (&agent, &left) = pool
                 .iter()
                 .max_by_key(|(&agent, &left)| (left >= 10., agent == preferred, left as u64))
                 .unwrap();
             pool.remove(agent);
             occupied.extend(files);
-            let why = if agent == preferred {
+            let why = if Some(agent) == explicit {
+                "preferencia de este proyecto"
+            } else if agent == preferred {
                 topic
             } else {
                 "alternativa por disponibilidad y cuota"
             };
             assignments.push(json!({"task":name,"name":name,"agent":agent,"reason":why,
                 "slot":assignments.len()+1, "external_id":row["external_id"],
-                "role":if spec{"spec"}else{"implement"},
+                "role":role, "preference":explicit,
                 "remaining_percent":(left>0.).then_some(left)}));
             continue;
         };

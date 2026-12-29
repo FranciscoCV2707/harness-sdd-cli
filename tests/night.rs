@@ -50,7 +50,7 @@ impl Lab {
     }
 
     fn calls(&self) -> String {
-        fs::read_to_string(self.0.path().join("project/calls"))
+        fs::read_to_string(self.0.path().join("project/calls.log"))
             .unwrap_or_default()
             .replace("\r\n", "\n")
     }
@@ -69,22 +69,22 @@ assert "OPENAI_API_KEY" not in os.environ
 if args == ["panel", "--json"]:
     print(Path("panel.json").read_text(encoding="utf-8"))
     sys.exit(0)
-with open("calls", "a", encoding="utf-8") as log:
+with open("calls.log", "a", encoding="utf-8") as log:
     print(*args, file=log)
 if args == ["check"]:
-    Path("jobs").write_text(os.environ["CARGO_BUILD_JOBS"] + "/" + os.environ["RUST_TEST_THREADS"])
+    Path("jobs.log").write_text(os.environ["CARGO_BUILD_JOBS"] + "/" + os.environ["RUST_TEST_THREADS"])
     if Path("revoke").exists():
         data=json.loads(Path("panel.json").read_text(encoding="utf-8"))
         data["agents"][0]["state"]="unknown"
         Path("panel.json").write_text(json.dumps(data), encoding="utf-8")
     sys.exit(31 if Path("fail").exists() else 0)
-preview = ["crew", "start", "--workers", "1", "--first", "codex", "--budget", "16000"]
+preview = ["crew", "start", "--workers", "1", "--first", "codex", "--budget", "16000", "--direct"]
 if args == preview:
     job = "RBX-003-01" if Path("other").exists() else "RBX-001-01"
     print(json.dumps({"mode":"preview","agents":["codex"], "jobs":[job]}))
 elif args == preview + ["--execute"]:
     slug="unexpected" if Path("wrong").exists() else "motor"
-    print(json.dumps({"reserved":[{"agent":"codex","id":"RBX-001-01","slug":slug}]}))
+    print(json.dumps({"status":"proposed","agent":"codex","id":"RBX-001-01","slug":slug}))
 else:
     sys.exit(92)
 "#,
@@ -124,7 +124,7 @@ fn checked_work_limits_jobs_and_returns_the_native_exit_code() {
     let lab = Lab::new();
     lab.roblox(panel());
     lab.expect(&["night", "--check"], 0);
-    let jobs = fs::read_to_string(lab.0.path().join("project/jobs")).unwrap();
+    let jobs = fs::read_to_string(lab.0.path().join("project/jobs.log")).unwrap();
     assert_eq!(jobs, "2/2");
     assert_eq!(lab.calls(), "check\n");
     let failed = Lab::new();
@@ -181,7 +181,7 @@ fn crew_rejects_a_different_job_and_does_not_repeat_a_dispatch() {
     let lab = Lab::new();
     lab.roblox(panel());
     lab.expect(DISPATCH, 0);
-    let preview = "crew start --workers 1 --first codex --budget 16000";
+    let preview = "crew start --workers 1 --first codex --budget 16000 --direct";
     assert_eq!(lab.calls(), format!("{preview}\n{preview} --execute\n"));
     lab.expect(DISPATCH, 3);
     assert_eq!(lab.calls().matches("--execute").count(), 1);
@@ -226,13 +226,20 @@ fn sdd_starts_only_the_selected_implementation_once() {
 [ "$HARNESS_SPEND_POLICY" = subscription ]
 [ -z "${OPENAI_API_KEY+x}" ]
 if [ "$*" = "status --json" ]; then cat snapshot.json; exit 0; fi
-echo "$*" >>calls
-[ "$*" = "team start motor codex" ]
+echo "$*" >>calls.log
+if [ "$*" = "context motor implementer --budget 3000" ]; then echo "contexto"; exit 0; fi
+[ "$*" = "team query motor codex" ]
+grep -q contexto
+echo propuesta
 "#,
     );
     lab.expect(DISPATCH, 0);
     lab.expect(DISPATCH, 3);
-    assert_eq!(lab.calls(), "team start motor codex\n");
+    assert_eq!(
+        lab.calls(),
+        "context motor implementer --budget 3000\nteam query motor codex\n"
+    );
+    assert_eq!(lab.expect(&["proposal", "motor"], 0).stdout, b"propuesta\n");
 }
 
 #[test]
@@ -291,5 +298,61 @@ fn failed_check_is_visible_in_openfactory_without_rerunning_the_harness() {
         .iter()
         .any(|f| f["id"] == "check-exit" && f["value"] == 31));
     assert_eq!(status["needs"][0]["closed"], true);
+    assert_eq!(lab.calls(), "check\n");
+}
+
+#[test]
+fn preferences_do_not_override_quota_and_handoffs_never_submit() {
+    let lab = Lab::new();
+    lab.roblox(panel());
+    lab.expect(&["roles", "set", "implement", "claude"], 0);
+    let route =
+        || serde_json::from_slice::<Value>(&lab.expect(&["route", "--native"], 0).stdout).unwrap();
+    assert_eq!(route()["assignments"][0]["agent"], "claude");
+    let mut v = panel();
+    v["agents"][1]["left"] = json!(4);
+    lab.roblox(v);
+    assert_eq!(route()["assignments"][0]["agent"], "codex");
+    let transfer: Value = serde_json::from_slice(
+        &lab.expect(&["handoff", "motor", "--from", "claude"], 0)
+            .stdout,
+    )
+    .unwrap();
+    assert_eq!(transfer["submitted"], false);
+    assert_eq!(transfer["to"], "codex");
+    assert!(!transfer.to_string().contains("private-fixture-text"));
+    lab.expect(&["roles", "set", "test", "kilo"], 1);
+    lab.expect(&["roles", "clear", "implement"], 0);
+    assert!(lab.calls().is_empty());
+}
+#[test]
+fn native_audit_checks_and_limits_only_local_retries() {
+    let lab = Lab::new();
+    lab.roblox(panel());
+    lab.write("fail", "");
+    let result = lab.expect(&["night", "--audit", "--check", "--retries", "1"], 31);
+    let sample: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(sample["audit"]["meets"], true);
+    assert_eq!(sample["retries"], 1);
+    assert_eq!(lab.calls(), "check\ncheck\n");
+    assert!(!lab
+        .run(&["night", "--retries", "4", "--check"])
+        .status
+        .success());
+}
+#[test]
+fn code_change_during_check_invalidates_success_even_if_quota_remains() {
+    let lab = Lab::new();
+    lab.roblox(panel());
+    let file = lab.0.path().join("project/harness.py");
+    let source = fs::read_to_string(&file).unwrap().replace(
+        "if Path(\"revoke\").exists():",
+        "Path('new.rs').write_text('fn main(){}')\n    if Path(\"revoke\").exists():",
+    );
+    fs::write(file, source).unwrap();
+    let out = lab.expect(&["night", "--check", "--dispatch", "--included"], 3);
+    let sample: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(sample["invalidated_check"], 0);
+    assert!(sample["check"].is_null());
     assert_eq!(lab.calls(), "check\n");
 }

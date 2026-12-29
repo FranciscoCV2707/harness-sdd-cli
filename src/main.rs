@@ -1,5 +1,6 @@
 mod factory;
 mod herdr;
+mod insights;
 mod install;
 mod journal;
 mod maintenance;
@@ -8,10 +9,13 @@ mod monitor;
 mod night;
 mod overview;
 mod project;
+mod proposal;
+mod roles;
 mod routing;
 mod skills;
 mod snapshot;
 mod team;
+mod terminal;
 mod tui;
 use std::io::{self, IsTerminal};
 
@@ -70,7 +74,36 @@ enum Action {
     },
     /// Datos de monitorización nativos
     Snapshot,
-    /// Herdr, coordinación y disponibilidad
+    /// Auditoría local y cambios desde la última lectura
+    Audit,
+    /// Metas, consumo y ritmo de trabajo sin consultar proveedores
+    Stats,
+    /// Meta local de tareas y límite informativo de tokens
+    Goal {
+        #[arg(long)]
+        done: Option<u32>,
+        #[arg(long)]
+        tokens: Option<u64>,
+        #[arg(long,conflicts_with_all=["done","tokens"])]
+        clear: bool,
+    },
+    /// Consolas locales persistentes
+    #[command(subcommand)]
+    Terminal(terminal::TerminalCmd),
+    /// Preferencias de agente por rol y proyecto
+    #[command(subcommand)]
+    Roles(roles::Roles),
+    /// Preparar una transferencia sin enviar instrucciones al cliente
+    Handoff {
+        id: String,
+        #[arg(long, default_value = "implement")]
+        role: String,
+        #[arg(long)]
+        from: Option<String>,
+    },
+    /// Leer la última propuesta local de una tarea SDD
+    Proposal { id: String },
+    /// Coordinación y disponibilidad
     #[command(subcommand)]
     Team(team::Team),
     /// OpenFactory. Exportar estado, consultar auditorías y leer consumo
@@ -247,6 +280,20 @@ fn app(cli: Cli) -> Result<i32> {
             }
             return tui::run(&projects, live, interval, target);
         }
+        Action::Terminal(op) => return terminal::run(&p, op),
+        Action::Roles(op) => println!("{}", roles::run(&p, op)?),
+        Action::Handoff { id, role, from } => println!(
+            "{}",
+            roles::handoff(&p, &snapshot::fetch(&p)?, &id, &role, from.as_deref())?
+        ),
+        Action::Proposal { id } => proposal::show(&p, &id)?,
+        Action::Audit => println!("{}", insights::audit(&p)?),
+        Action::Stats => println!("{}", insights::stats(&p)?),
+        Action::Goal {
+            done,
+            tokens,
+            clear,
+        } => println!("{}", insights::goal(&p, done, tokens, clear)?),
         Action::Snapshot => println!("{}", snapshot::fetch(&p)?),
         Action::Herdr(op) => return herdr::run(&p, op),
         Action::Factory(op) => return factory::run(&p, op),

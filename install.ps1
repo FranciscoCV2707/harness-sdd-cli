@@ -26,7 +26,12 @@
             }
         }
         $hash = ((Get-Content -LiteralPath "$bin.sha256" -Raw) -split '\s+')[0]
-        if ($hash -ne (Get-FileHash -LiteralPath $bin -Algorithm SHA256).Hash) { throw 'SHA-256 incorrecto' }
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $stream = [IO.File]::OpenRead($bin)
+        try { $computed = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+        finally { $stream.Dispose()
+                  $sha.Dispose() }
+        if ($hash -ne $computed) { throw 'SHA-256 incorrecto' }
         & $bin --version
         if ($LASTEXITCODE -ne 0) { throw 'Fallo al comprobar el ejecutable' }
         if (Test-Path -LiteralPath $exe -PathType Container) { throw 'Destino incorrecto' }

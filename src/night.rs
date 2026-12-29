@@ -1,10 +1,10 @@
 //! Bounded supervision. The native harness owns worktree, approvals and agent lifetime.
 use crate::{
-    factory, herdr,
+    herdr, insights,
     journal::{self, Journal},
     overview,
     project::{self, Kind, Project},
-    routing, snapshot, team,
+    roles, routing, snapshot, team,
 };
 use anyhow::{ensure, Context, Result};
 use clap::Args;
@@ -25,13 +25,16 @@ pub struct Night {
     /// Observar también esta sesión local. Cualquier bloqueo detiene el reparto
     #[arg(long)]
     session: Option<String>,
-    /// Ejecutar check al inicio y cuando cambie el tablero o el commit
+    /// Ejecutar check al inicio y ante cambios locales, incluidos los que aún no tienen commit
     #[arg(long)]
     check: bool,
-    /// Auditar con OpenFactory al inicio y al cambiar el proyecto
+    /// Auditar localmente el tablero y los archivos
     #[arg(long)]
     audit: bool,
-    /// Iniciar implementaciones ya aprobadas, una por ciclo como máximo
+    /// Reintentos exclusivos de pruebas locales fallidas con el mismo código fuente
+    #[arg(long,requires="check",default_value_t=0,value_parser=clap::value_parser!(u8).range(0..=3))]
+    retries: u8,
+    /// Pedir una propuesta SDD o un trabajador directo Roblox en tareas aprobadas
     #[arg(long, requires = "included")]
     dispatch: bool,
     /// Confirma cobertura y recargas desactivadas para todo el intervalo
@@ -65,20 +68,6 @@ fn run(cmd: &mut Command) -> Result<i32> {
     // stdout is reserved for the journal's JSON Lines protocol. Keep native
     // diagnostics on stderr and preserve failures instead of replaying jobs.
     project::execute(cmd.stdout(Stdio::null()))
-}
-
-fn revision(p: &Project) -> Option<String> {
-    let mut git = Command::new("git");
-    let out = project::local(&mut git)
-        .current_dir(&p.root)
-        .args(["rev-parse", "--verify", "HEAD"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
 fn activity(v: &Value, h: &Value) -> Value {
@@ -183,9 +172,10 @@ fn dispatch(
             agent,
             "--budget",
             "16000",
+            "--direct",
         ]
     } else {
-        vec!["team", "start", task, agent]
+        vec![]
     };
     let mut expected = Value::Null;
     if rb {
@@ -214,10 +204,10 @@ fn dispatch(
     journal.save()?;
     sample["start"] = json!({"task":task,"agent":agent,"job":expected});
     let code = if rb {
-        let response = snapshot::query(command(p, jobs).args(args), 120)?;
-        let rec = &response["reserved"][0];
+        let response = snapshot::query(command(p, jobs).args(args), 600)?;
+        let rec = &response;
         ensure!(
-            response["reserved"].as_array().map(Vec::len) == Some(1)
+            rec["status"] == "proposed"
                 && rec["slug"] == task
                 && rec["id"] == expected
                 && rec["agent"] == agent,
@@ -225,7 +215,11 @@ fn dispatch(
         );
         0
     } else {
-        run(command(p, jobs).args(args))?
+        let result = crate::proposal::request(p, task, agent, command(p, jobs))?;
+        if result == 0 {
+            sample["proposal"] = json!(["harness", "proposal", task]);
+        }
+        result
     };
     if code == 0 {
         journal.data["starts"][task]["state"] = json!("submitted");
@@ -246,6 +240,7 @@ pub fn supervise(p: &Project, opts: Night) -> Result<i32> {
     };
     let mut started = 0;
     let mut last_audit = None;
+    let mut audit_ok = true;
     let mut last_check = None;
     let mut status = 0;
     for i in 0..opts.cycles {
@@ -281,8 +276,12 @@ pub fn supervise(p: &Project, opts: Night) -> Result<i32> {
             "alerts":alerts.len(),"jobs":hw["jobs"],"tokens":v["billing"]["confirmed_tokens"].as_u64(),
             "pending_receipts":v["billing"]["pending"].as_u64()});
         let jobs = hw["jobs"].as_u64().unwrap_or_default();
-        let revision = if opts.check || opts.audit {
-            revision(p)
+        let low = roles::low_quota(&v, p.kind);
+        if !low.is_empty() {
+            sample["handoffs"] = json!(low);
+        }
+        let revision = if opts.check || opts.audit || opts.dispatch {
+            Some(insights::fingerprint(p)?)
         } else {
             None
         };
@@ -294,26 +293,59 @@ pub fn supervise(p: &Project, opts: Night) -> Result<i32> {
             code = 3;
         } else {
             if opts.audit && last_audit.as_ref() != Some(&state) {
-                let audit = factory::audit(p)?;
-                sample["audit"] = json!({"met":audit["met"],"total":audit["rows"].as_array().map(Vec::len),"meets":audit["meets"]});
+                let audit = insights::audit(p)?;
+                audit_ok =
+                    audit["meets"] == true && audit["fingerprint"].as_str() == state.0.as_deref();
+                sample["audit"] = json!({"met":audit["met"],"total":audit["rows"].as_array().map(Vec::len),"meets":audit_ok,"changed":audit["changed"],
+                    "added":audit["added"].as_array().map(Vec::len),"modified":audit["modified"].as_array().map(Vec::len),
+                    "deleted":audit["deleted"].as_array().map(Vec::len)});
                 last_audit = Some(state.clone());
             }
             if opts.check && last_check.as_ref() != Some(&state) {
-                let check = run(command(p, jobs).arg("check"))?;
+                let mut check = run(command(p, jobs).arg("check"))?;
+                for attempt in 1..=opts.retries {
+                    if check == 0 || check >= 128 || Some(insights::fingerprint(p)?) != state.0 {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_secs(u64::from(attempt)));
+                    let fresh = snapshot::fetch(p)?;
+                    let limit = routing::resources(p.kind, &fresh)["jobs"]
+                        .as_u64()
+                        .unwrap_or(0);
+                    if limit == 0 || Some(insights::fingerprint(p)?) != state.0 {
+                        break;
+                    }
+                    sample["retries"] = json!(attempt);
+                    check = run(command(p, jobs.min(limit)).arg("check"))?;
+                }
                 sample["check"] = json!(check);
                 if check != 0 {
                     journal.record(&sample)?;
                     println!("{sample}");
                     return Ok(check);
                 }
-                last_check = Some(state);
+                if Some(insights::fingerprint(p)?) != state.0 {
+                    sample["pause"] =
+                        json!("El proyecto cambió durante las pruebas. Vuelve a comprobarlo");
+                    sample["invalidated_check"] = sample["check"].take();
+                    code = 3;
+                } else {
+                    last_check = Some(state.clone());
+                }
             }
-            if dispatch_now {
+            if !audit_ok {
+                sample["pause"] = json!("Auditoría local pendiente. Revisa harness audit");
+                code = 3;
+            }
+            if dispatch_now && code == 0 {
                 // A check or audit may take minutes. Re-read quota and resources
                 // before starting and reject changes that invalidate the proposal.
                 let (fresh, agents) = read()?;
                 let fresh_plan = routing::executable(p, &fresh)?;
                 if !alerts.is_empty()
+                    || !low.is_empty()
+                    || !roles::low_quota(&fresh, p.kind).is_empty()
+                    || Some(insights::fingerprint(p)?) != state.0
                     || !overview::inbox(&fresh, &agents).is_empty()
                     || fresh_plan["resources"]["ready"] != true
                     || plan["assignments"] != fresh_plan["assignments"]
