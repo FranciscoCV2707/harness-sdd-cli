@@ -51,7 +51,9 @@ pub struct Project {
 
 impl Project {
     pub fn find(path: &Path, requested: Option<Kind>) -> Result<Self> {
-        let path = path.canonicalize().context("No encuentro el directorio indicado")?;
+        let path = path
+            .canonicalize()
+            .context("No encuentro el directorio indicado")?;
         ensure!(path.is_dir(), "Se necesita un directorio");
         for dir in path.ancestors() {
             // Roblox también distribuye scripts/harness. Su lanzador nativo tiene prioridad.
@@ -64,9 +66,16 @@ impl Project {
                 _ if dir.join(".git").exists() => break,
                 _ => continue,
             };
-            return Ok(Self { root: dir.to_owned(), kind, power: None });
+            return Ok(Self {
+                root: dir.to_owned(),
+                kind,
+                power: None,
+            });
         }
-        bail!("No se detectó un proyecto instalado en {}. Usa -C RUTA o init", path.display())
+        bail!(
+            "No se detectó un proyecto instalado en {}. Usa -C RUTA o init",
+            path.display()
+        )
     }
 
     pub fn description(&self) -> Value {
@@ -76,15 +85,22 @@ impl Project {
     pub fn board(&self) -> Result<Vec<Value>> {
         let path = self.root.join("feature_list.json");
         let meta = fs::symlink_metadata(&path).with_context(|| path.display().to_string())?;
-        ensure!(meta.file_type().is_file() && meta.len() <= 8 * 1024 * 1024,
-            "El tablero debe ser un archivo regular local de hasta 8 MiB");
+        ensure!(
+            meta.file_type().is_file() && meta.len() <= 8 * 1024 * 1024,
+            "El tablero debe ser un archivo regular local de hasta 8 MiB"
+        );
         let mut data = Vec::new();
-        fs::File::open(&path).with_context(|| path.display().to_string())?
-            .take(8 * 1024 * 1024 + 1).read_to_end(&mut data)?;
+        fs::File::open(&path)
+            .with_context(|| path.display().to_string())?
+            .take(8 * 1024 * 1024 + 1)
+            .read_to_end(&mut data)?;
         ensure!(data.len() <= 8 * 1024 * 1024, "Tablero mayor de 8 MiB");
         let rows: Vec<Value> = serde_json::from_slice(&data).context("Tablero JSON inválido")?;
-        ensure!(rows.iter().all(|row| row["status"].is_string() && row["name"].is_string()),
-            "Falta status o name en una tarea del tablero");
+        ensure!(
+            rows.iter()
+                .all(|row| row["status"].is_string() && row["name"].is_string()),
+            "Falta status o name en una tarea del tablero"
+        );
         Ok(rows)
     }
 
@@ -104,8 +120,12 @@ impl Project {
         if let Some(level) = self.power {
             let name = level.name(self.kind);
             match self.kind {
-                Kind::Sdd => { cmd.env("HARNESS_RESOURCE_PROFILE", name); }
-                Kind::Roblox => { cmd.args(["--power", name]); }
+                Kind::Sdd => {
+                    cmd.env("HARNESS_RESOURCE_PROFILE", name);
+                }
+                Kind::Roblox => {
+                    cmd.args(["--power", name]);
+                }
             }
         }
         local(&mut cmd).current_dir(&self.root);
@@ -121,24 +141,50 @@ impl Project {
 
 pub fn local(cmd: &mut Command) -> &mut Command {
     for name in [
-        "HARNESS_ROOT", "BASH_ENV", "ENV", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
-        "FORGEGUI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
-        "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY", "OMNIROUTE_API_KEY",
-        "AZURE_OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL", "OPENAI_API_BASE",
-        "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK",
-        "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_GATEWAY",
-        "CLAUDE_CODE_USE_ANTHROPIC_AWS", "AGY_ADC_AUTH",
-        "OPENAI_API_BASE_URL", "CODEX_MODEL_PROVIDER", "OPENAI_ACCESS_TOKEN", "CODEX_ACCESS_TOKEN",
+        "HARNESS_ROOT",
+        "BASH_ENV",
+        "ENV",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "FORGEGUI_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "OPENROUTER_API_KEY",
+        "OMNIROUTE_API_KEY",
+        "AZURE_OPENAI_API_KEY",
+        "CODEX_API_KEY",
+        "OPENAI_BASE_URL",
+        "OPENAI_API_BASE",
+        "ANTHROPIC_BASE_URL",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "CLAUDE_CODE_USE_FOUNDRY",
+        "CLAUDE_CODE_USE_GATEWAY",
+        "CLAUDE_CODE_USE_ANTHROPIC_AWS",
+        "AGY_ADC_AUTH",
+        "OPENAI_API_BASE_URL",
+        "CODEX_MODEL_PROVIDER",
+        "OPENAI_ACCESS_TOKEN",
+        "CODEX_ACCESS_TOKEN",
     ] {
         cmd.env_remove(name);
     }
-    cmd.env("HARNESS_SPEND_POLICY", "subscription").env("RBX_SKILLS_OFFLINE", "1")
+    cmd.env("HARNESS_SPEND_POLICY", "subscription")
+        .env("RBX_SKILLS_OFFLINE", "1")
 }
 
 pub fn execute(cmd: &mut Command) -> Result<i32> {
-    let status = cmd.status().with_context(|| format!(
-        "No se pudo iniciar {:?}. Comprueba el PATH y los requisitos", cmd.get_program()
-    ))?;
+    let status = cmd.status().with_context(|| {
+        format!(
+            "No se pudo iniciar {:?}. Comprueba el PATH y los requisitos",
+            cmd.get_program()
+        )
+    })?;
     Ok(status.code().unwrap_or(130))
 }
 

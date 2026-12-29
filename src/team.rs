@@ -32,8 +32,14 @@ pub enum Team {
 }
 
 pub fn id(s: &str) -> Result<&str> {
-    ensure!(!s.is_empty() && s.len() <= 128 && s.as_bytes()[0].is_ascii_alphanumeric()
-        && s.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c)), "Identificador inválido");
+    ensure!(
+        !s.is_empty()
+            && s.len() <= 128
+            && s.as_bytes()[0].is_ascii_alphanumeric()
+            && s.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c)),
+        "Identificador inválido"
+    );
     Ok(s)
 }
 
@@ -45,14 +51,24 @@ pub fn run(p: &Project, action: Team) -> Result<i32> {
         (Sdd, Team::Status) => p.run(&["team", "status"]),
         (Roblox, Team::Status) => p.run(&["crew", "status"]),
         (Sdd, Team::Plan { id: task }) => {
-            ensure!(task.is_none(), "En SDD el plan es global. Usa team plan sin ID");
+            ensure!(
+                task.is_none(),
+                "En SDD el plan es global. Usa team plan sin ID"
+            );
             p.run(&["team", "plan"])
         }
         (Roblox, Team::Plan { id: Some(task) }) => p.run(&["team", "plan", id(&task)?, "--json"]),
         (Roblox, Team::Plan { id: None }) => p.run(&["crew", "start"]),
         (Sdd, Team::Quota) => p.run(&["team", "quota"]),
         (Roblox, Team::Quota) => p.run(&["team", "quota", "--json"]),
-        (_, Team::Declare { client, minutes, exhausted }) => {
+        (
+            _,
+            Team::Declare {
+                client,
+                minutes,
+                exhausted,
+            },
+        ) => {
             let client = match (p.kind, client.as_str()) {
                 (Sdd, "antigravity") => "agy",
                 (Roblox, "agy") => "antigravity",
@@ -64,7 +80,16 @@ pub fn run(p: &Project, action: Team) -> Result<i32> {
             match p.kind {
                 Sdd if exhausted => p.run(&["team", "quota", id(client)?, state]),
                 Sdd => p.run(&["team", "quota", id(client)?, state, &time]),
-                Roblox => p.run(&["team", "quota", "--agent", id(client)?, "--state", state, "--minutes", &time]),
+                Roblox => p.run(&[
+                    "team",
+                    "quota",
+                    "--agent",
+                    id(client)?,
+                    "--state",
+                    state,
+                    "--minutes",
+                    &time,
+                ]),
             }
         }
         (Sdd, Team::Propose) => p.run(&["team", "propose"]),
@@ -87,8 +112,15 @@ mod tests {
     #[test]
     fn prevent_accidental_launch() {
         for kind in [Kind::Sdd, Kind::Roblox] {
-            let p = Project { power: None, kind, root: ".".into() };
-            assert!(run(&p, Team::Run { included: false }).unwrap_err().to_string().contains("--included"));
+            let p = Project {
+                power: None,
+                kind,
+                root: ".".into(),
+            };
+            assert!(run(&p, Team::Run { included: false })
+                .unwrap_err()
+                .to_string()
+                .contains("--included"));
         }
         assert!(id("RBX-001").is_ok());
         for bad in ["--execute", "a\nb", "../repo", "x;cmd", ""] {

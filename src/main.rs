@@ -1,11 +1,11 @@
-mod project;
-mod maintenance;
-mod skills;
-mod team;
 mod install;
-mod tui;
-mod snapshot;
+mod maintenance;
 mod menu;
+mod project;
+mod skills;
+mod snapshot;
+mod team;
+mod tui;
 use std::io::{self, IsTerminal};
 
 use anyhow::Result;
@@ -14,7 +14,11 @@ use project::{Kind, Project};
 use std::path::PathBuf;
 
 #[derive(Parser)]
-#[command(name = "harness", version, about = "Harness SDD y Roblox SDD en tu terminal")]
+#[command(
+    name = "harness",
+    version,
+    about = "Harness SDD y Roblox SDD en tu terminal"
+)]
 struct Cli {
     /// Carpeta del proyecto o de trabajo
     #[arg(short = 'C', long, default_value = ".", global = true)]
@@ -150,7 +154,10 @@ fn app(cli: Cli) -> Result<i32> {
     p.power = cli.power;
     let command = cli.command.unwrap_or_else(|| {
         if io::stdin().is_terminal() && io::stdout().is_terminal() {
-            Action::Tui { live: false, interval: 15 }
+            Action::Tui {
+                live: false,
+                interval: 15,
+            }
         } else {
             Action::Board { json: false }
         }
@@ -164,7 +171,11 @@ fn app(cli: Cli) -> Result<i32> {
             } else {
                 println!("{} · {} tareas", p.kind.label(), rows.len());
                 for row in rows {
-                    println!("{:14} {}", project::clean(row["status"].as_str().unwrap_or("?")), project::title(&row));
+                    println!(
+                        "{:14} {}",
+                        project::clean(row["status"].as_str().unwrap_or("?")),
+                        project::title(&row)
+                    );
                 }
             }
         }
@@ -178,77 +189,148 @@ fn app(cli: Cli) -> Result<i32> {
         Action::Tui { live, interval } => return tui::run(&p, live, interval),
         Action::Snapshot => println!("{}", snapshot::fetch(&p)?),
         Action::Team(t) => return team::run(&p, t),
-        Action::Plan => return match p.kind {
-            Kind::Sdd => p.run(&["team", "plan"]),
-            Kind::Roblox => p.run(&["plan", "check", "--json"]),
-        },
-        Action::Resources => return match p.kind {
-            Kind::Sdd => p.run(&["resources", "--json"]),
-            Kind::Roblox => p.run(&["perf", "status"]),
-        },
-        Action::Profile { name } => return match (p.kind, name.as_deref()) {
-            (Kind::Sdd, None) => p.run(&["profile"]),
-            (Kind::Sdd, Some(s @ ("eco" | "lite" | "standard" | "full"))) => p.run(&["profile", s]),
-            (Kind::Roblox, None) => p.run(&["perf", "status"]),
-            (Kind::Roblox, Some(s @ ("auto" | "ultraeco" | "eco" | "balanceado" | "rendimiento"))) =>
-                p.run(&["perf", "set", s]),
-            _ => anyhow::bail!("Perfil desconocido para este proyecto. Consulta harness profile"),
-        },
+        Action::Plan => {
+            return match p.kind {
+                Kind::Sdd => p.run(&["team", "plan"]),
+                Kind::Roblox => p.run(&["plan", "check", "--json"]),
+            }
+        }
+        Action::Resources => {
+            return match p.kind {
+                Kind::Sdd => p.run(&["resources", "--json"]),
+                Kind::Roblox => p.run(&["perf", "status"]),
+            }
+        }
+        Action::Profile { name } => {
+            return match (p.kind, name.as_deref()) {
+                (Kind::Sdd, None) => p.run(&["profile"]),
+                (Kind::Sdd, Some(s @ ("eco" | "lite" | "standard" | "full"))) => {
+                    p.run(&["profile", s])
+                }
+                (Kind::Roblox, None) => p.run(&["perf", "status"]),
+                (
+                    Kind::Roblox,
+                    Some(s @ ("auto" | "ultraeco" | "eco" | "balanceado" | "rendimiento")),
+                ) => p.run(&["perf", "set", s]),
+                _ => {
+                    anyhow::bail!("Perfil desconocido para este proyecto. Consulta harness profile")
+                }
+            }
+        }
         Action::Skills(op) => return skills::run(&p, op),
         Action::Budget if p.kind == Kind::Roblox => return p.run(&["budget", "status"]),
         Action::NoExtras { cents } => {
-            anyhow::ensure!(p.kind == Kind::Roblox, "Solo se aplica al presupuesto externo de Roblox");
-            return p.run(&["budget", "configure", "--cents", &cents.to_string(), "--extras", "0"]);
+            anyhow::ensure!(
+                p.kind == Kind::Roblox,
+                "Solo se aplica al presupuesto externo de Roblox"
+            );
+            return p.run(&[
+                "budget",
+                "configure",
+                "--cents",
+                &cents.to_string(),
+                "--extras",
+                "0",
+            ]);
         }
         Action::Budget | Action::Usage => {
             let data = snapshot::fetch(&p)?;
-            println!("{}", serde_json::json!({
-                "billing":data["billing"], "subscriptions":data["subscriptions"],
-                "agents":data["agents"], "warnings": data["warnings"]
-            }));
+            println!(
+                "{}",
+                serde_json::json!({
+                    "billing":data["billing"], "subscriptions":data["subscriptions"],
+                    "agents":data["agents"], "warnings": data["warnings"]
+                })
+            );
         }
-        Action::Doctor => return match p.kind {
-            Kind::Sdd => p.run(&["doctor"]),
-            Kind::Roblox => p.run(&["doctor", "--profile", "all", "--json"]),
-        },
+        Action::Doctor => {
+            return match p.kind {
+                Kind::Sdd => p.run(&["doctor"]),
+                Kind::Roblox => p.run(&["doctor", "--profile", "all", "--json"]),
+            }
+        }
         Action::Setup => return p.run(&["setup"]),
-        Action::Check { fresh } => return match (p.kind, fresh) {
-            (Kind::Sdd, true) => p.run(&["check", "--fresh"]),
-            (Kind::Roblox, true) => p.run(&["verify"]),
-            (_, false) => p.run(&["check"]),
-        },
-        Action::Report => return match p.kind {
-            Kind::Sdd => p.run(&["report"]),
-            Kind::Roblox => p.run(&["perf", "history"]),
-        },
-        Action::Hooks | Action::Publish | Action::Branch { .. } if p.kind != Kind::Sdd =>
-            anyhow::bail!("Esta operación es propia de la plantilla SDD"),
+        Action::Check { fresh } => {
+            return match (p.kind, fresh) {
+                (Kind::Sdd, true) => p.run(&["check", "--fresh"]),
+                (Kind::Roblox, true) => p.run(&["verify"]),
+                (_, false) => p.run(&["check"]),
+            }
+        }
+        Action::Report => {
+            return match p.kind {
+                Kind::Sdd => p.run(&["report"]),
+                Kind::Roblox => p.run(&["perf", "history"]),
+            }
+        }
+        Action::Hooks | Action::Publish | Action::Branch { .. } if p.kind != Kind::Sdd => {
+            anyhow::bail!("Esta operación es propia de la plantilla SDD")
+        }
         Action::Hooks => return p.run(&["hooks"]),
         Action::Publish => return p.run(&["publish"]),
         Action::Branch { name: None } => return p.run(&["branch"]),
         Action::Branch { name: Some(name) } => return p.run(&["branch", team::id(&name)?]),
         Action::Git => return local_tool(&p, "git", &["status", "--short", "--branch"]),
-        Action::Ci => return local_tool(&p, "gh", &["run", "list", "--limit", "5", "--json",
-            "headBranch,headSha,displayTitle,status,conclusion,url"]),
+        Action::Ci => {
+            return local_tool(
+                &p,
+                "gh",
+                &[
+                    "run",
+                    "list",
+                    "--limit",
+                    "5",
+                    "--json",
+                    "headBranch,headSha,displayTitle,status,conclusion,url",
+                ],
+            )
+        }
         Action::Projects => unreachable!(),
-        Action::Update { source, apply } => return maintenance::update(&p, &cli.project.join(source), apply),
+        Action::Update { source, apply } => {
+            return maintenance::update(&p, &cli.project.join(source), apply)
+        }
         Action::Recover { id, stopped } => return maintenance::recover(&p, &id, stopped),
         Action::Resume { id, included } => {
-            anyhow::ensure!(p.kind == Kind::Sdd && included,
-                "Reanudar exige SDD y --included tras comprobar el plan");
+            anyhow::ensure!(
+                p.kind == Kind::Sdd && included,
+                "Reanudar exige SDD y --included tras comprobar el plan"
+            );
             return p.run(&["team", "start", team::id(&id)?]);
         }
         Action::Stop { id } => {
-            anyhow::ensure!(p.kind == Kind::Sdd, "En Roblox revisa team status antes de recover");
+            anyhow::ensure!(
+                p.kind == Kind::Sdd,
+                "En Roblox revisa team status antes de recover"
+            );
             return p.run(&["team", "stop", team::id(&id)?]);
         }
-        Action::Brief { id, agent } => return match p.kind {
-            Kind::Sdd => p.run(&["context", team::id(&id)?]),
-            Kind::Roblox => p.run(&["brief", team::id(&id)?, "--agent", &agent, "--role", "spec", "--offline"]),
-        },
+        Action::Brief { id, agent } => {
+            return match p.kind {
+                Kind::Sdd => p.run(&["context", team::id(&id)?]),
+                Kind::Roblox => p.run(&[
+                    "brief",
+                    team::id(&id)?,
+                    "--agent",
+                    &agent,
+                    "--role",
+                    "spec",
+                    "--offline",
+                ]),
+            }
+        }
         Action::Compare { seed } => {
-            anyhow::ensure!(p.kind == Kind::Roblox, "La comparación de arenas requiere Roblox");
-            return p.run(&["gamekit", "compare", "--seed", &seed.to_string(), "--units", "4"]);
+            anyhow::ensure!(
+                p.kind == Kind::Roblox,
+                "La comparación de arenas requiere Roblox"
+            );
+            return p.run(&[
+                "gamekit",
+                "compare",
+                "--seed",
+                &seed.to_string(),
+                "--units",
+                "4",
+            ]);
         }
     }
     Ok(0)

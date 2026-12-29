@@ -26,7 +26,10 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Informe de pruebas", &["report"]));
             sections.push(("Rama de trabajo", &["branch"]));
             sections.push(("Integrar localmente", &["publish"]));
-            sections.push(("Vista previa de limpieza", &["team", "cleanup", "--dry-run"]));
+            sections.push((
+                "Vista previa de limpieza",
+                &["team", "cleanup", "--dry-run"],
+            ));
             sections.push(("Activar hooks Git", &["hooks"]));
             sections.push(("Configurar pruebas", &["setup"]));
             sections.push(("Calidad · eco", &["profile", "eco"]));
@@ -47,7 +50,10 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Cuotas del equipo", &["team", "quota", "--json"]));
             sections.push(("Presupuesto externo", &["budget", "status"]));
             sections.push(("Estado MCP", &["mcp", "status"]));
-            sections.push(("Diagnóstico completo", &["doctor", "--profile", "all", "--json"]));
+            sections.push((
+                "Diagnóstico completo",
+                &["doctor", "--profile", "all", "--json"],
+            ));
             sections.push(("Comprobación rápida", &["quick", "--json"]));
             sections.push(("Verificación completa", &["verify"]));
             sections.push(("Compilar juego", &["build"]));
@@ -58,7 +64,10 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Consumo · eco", &["perf", "set", "eco"]));
             sections.push(("Consumo · equilibrado", &["perf", "set", "balanceado"]));
             sections.push(("Consumo · rendimiento", &["perf", "set", "rendimiento"]));
-            sections.push(("Comparar arenas", &["gamekit", "compare", "--seed", "42", "--units", "4"]));
+            sections.push((
+                "Comparar arenas",
+                &["gamekit", "compare", "--seed", "42", "--units", "4"],
+            ));
         }
     }
     sections

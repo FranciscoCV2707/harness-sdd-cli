@@ -28,22 +28,31 @@ pub struct Install {
 }
 
 pub fn confirm(question: &str) -> Result<bool> {
-    ensure!(io::stdin().is_terminal() && io::stderr().is_terminal(),
-        "Hace falta confirmación interactiva o autorización explícita");
+    ensure!(
+        io::stdin().is_terminal() && io::stderr().is_terminal(),
+        "Hace falta confirmación interactiva o autorización explícita"
+    );
     eprint!("{question} [s/N] ");
     io::stderr().flush()?;
     let mut answer = String::new();
     io::stdin().read_line(&mut answer)?;
-    Ok(matches!(answer.trim().to_lowercase().as_str(), "s" | "sí" | "si" | "yes" | "y"))
+    Ok(matches!(
+        answer.trim().to_lowercase().as_str(),
+        "s" | "sí" | "si" | "yes" | "y"
+    ))
 }
 
 fn valid_name(s: &str) -> bool {
     s.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 
 pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
-    let src = base.join(&opt.source).canonicalize().context("Falta el clon de origen")?;
+    let src = base
+        .join(&opt.source)
+        .canonicalize()
+        .context("Falta el clon de origen")?;
     let kind = if src.join("harness.py").is_file() && src.join("tools/rbx").is_dir() {
         Kind::Roblox
     } else if src.join("apply-template.sh").is_file() && src.join("template").is_dir() {
@@ -51,17 +60,33 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
     } else {
         bail!("Se esperaba la raíz del clon de una de las dos plantillas");
     };
-    ensure!(requested.is_none() || requested == Some(kind), "Origen y adaptador no coinciden");
+    ensure!(
+        requested.is_none() || requested == Some(kind),
+        "Origen y adaptador no coinciden"
+    );
     let raw = base.canonicalize()?.join(&opt.destination);
     let dst = if raw.exists() {
         raw.canonicalize()?
     } else {
-        let parent = raw.parent().context("Falta la carpeta padre")?.canonicalize()?;
+        let parent = raw
+            .parent()
+            .context("Falta la carpeta padre")?
+            .canonicalize()?;
         parent.join(raw.file_name().context("Nombre de destino vacío")?)
     };
-    ensure!(!dst.starts_with(&src) && !src.starts_with(&dst), "Separa origen y destino");
-    let name = opt.name.as_deref().or_else(|| dst.file_name()?.to_str()).context("Indica --name")?;
-    ensure!(!name.is_empty() && !name.starts_with('-') && !name.chars().any(char::is_control), "Nombre inválido");
+    ensure!(
+        !dst.starts_with(&src) && !src.starts_with(&dst),
+        "Separa origen y destino"
+    );
+    let name = opt
+        .name
+        .as_deref()
+        .or_else(|| dst.file_name()?.to_str())
+        .context("Indica --name")?;
+    ensure!(
+        !name.is_empty() && !name.starts_with('-') && !name.chars().any(char::is_control),
+        "Nombre inválido"
+    );
     let mut cmd;
     let mut init_git = false;
     match kind {
@@ -77,14 +102,24 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
         }
         Kind::Sdd => {
             ensure!(opt.plan.is_none(), "--plan es exclusivo de Roblox");
-            ensure!(valid_name(name), "Usa --name con letras ASCII, dígitos, punto, guion o guion bajo");
-            ensure!(!dst.exists() || dst.is_dir(), "El destino no es una carpeta");
-            ensure!(!dst.join("scripts/harness").exists() && !dst.join("harness.py").exists(),
-                "Ya existe un harness. Usa update para consultar la actualización");
+            ensure!(
+                valid_name(name),
+                "Usa --name con letras ASCII, dígitos, punto, guion o guion bajo"
+            );
+            ensure!(
+                !dst.exists() || dst.is_dir(),
+                "El destino no es una carpeta"
+            );
+            ensure!(
+                !dst.join("scripts/harness").exists() && !dst.join("harness.py").exists(),
+                "Ya existe un harness. Usa update para consultar la actualización"
+            );
             init_git = !dst.join(".git").exists();
             if init_git {
-                ensure!(!dst.ancestors().skip(1).any(|dir| dir.join(".git").exists()),
-                    "El destino está dentro de un repositorio. Elige su raíz u otra carpeta");
+                ensure!(
+                    !dst.ancestors().skip(1).any(|dir| dir.join(".git").exists()),
+                    "El destino está dentro de un repositorio. Elige su raíz u otra carpeta"
+                );
             }
             cmd = Command::new("bash");
             local(&mut cmd).current_dir(&src).arg("apply-template.sh");
@@ -98,14 +133,20 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
     if init_git {
         println!("Se inicializará Git en el destino.");
     }
-    println!("Orden: {:?} {:?}", cmd.get_program(), cmd.get_args().collect::<Vec<_>>());
+    println!(
+        "Orden: {:?} {:?}",
+        cmd.get_program(),
+        cmd.get_args().collect::<Vec<_>>()
+    );
     if opt.dry_run || (!opt.yes && !confirm("¿Instalar desde esta copia de confianza?")?) {
         return Ok(0);
     }
     if init_git {
         fs::create_dir_all(&dst)?;
         let mut git = Command::new("git");
-        local(&mut git).current_dir(&dst).args(["init", "-b", "main"]);
+        local(&mut git)
+            .current_dir(&dst)
+            .args(["init", "-b", "main"]);
         let code = execute(&mut git)?;
         if code != 0 {
             return Ok(code);
