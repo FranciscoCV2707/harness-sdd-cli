@@ -45,7 +45,10 @@ def main():
                 json.dumps({"watch": {"working": rule}}), encoding="utf-8")
             cmd = [binary, "factory"]
             config = run(root, *cmd, "config")
-            (registry / (kind + ".json")).write_text(json.dumps(config), encoding="utf-8")
+            assert run(root, *cmd, "register", kind)["created"]
+            assert not run(root, *cmd, "register", kind)["created"]
+            saved = json.loads((registry / (kind + ".json")).read_text(encoding="utf-8"))
+            assert saved["status"] == config["status"]
             data = run(root, *cmd, "status", "--json")
             assert data["working"][0]["what"] == "task"
             (root / "facts.json").write_text(json.dumps(data), encoding="utf-8")

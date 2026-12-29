@@ -153,3 +153,26 @@ esac
     symlink(tmp.path(), root.join(".agent-team")).unwrap();
     assert!(!invoke().arg("status").output().unwrap().status.success());
 }
+
+#[test]
+fn registration_never_overwrites_another_project() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    let first = tmp.path().join("one");
+    let second = tmp.path().join("two");
+    project(&first, true);
+    project(&second, false);
+    let register = |dir: &Path, name: &str| {
+        command(dir)
+            .env("OPENFACTORY_HOME", &home)
+            .args(["register", name])
+            .output()
+            .unwrap()
+    };
+    assert!(!register(&first, "../etc").status.success());
+    assert!(register(&first, "demo").status.success());
+    let file = home.join("factories/demo.json");
+    let previous = fs::read(&file).unwrap();
+    assert!(!register(&second, "demo").status.success());
+    assert_eq!(fs::read(&file).unwrap(), previous);
+}

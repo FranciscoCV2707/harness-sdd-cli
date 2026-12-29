@@ -276,3 +276,20 @@ fn an_unexpected_confirmation_blocks_retries_until_reviewed() {
     assert_eq!(history()["starts"], json!({}));
     assert_eq!(lab.calls().matches("--execute").count(), 1);
 }
+
+#[test]
+fn failed_check_is_visible_in_openfactory_without_rerunning_the_harness() {
+    let lab = Lab::new();
+    lab.roblox(panel());
+    lab.write("fail", "");
+    lab.expect(&["night", "--check"], 31);
+    let output = lab.expect(&["factory", "status", "--json"], 0);
+    let status: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(status["facts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["id"] == "check-exit" && f["value"] == 31));
+    assert_eq!(status["needs"][0]["closed"], true);
+    assert_eq!(lab.calls(), "check\n");
+}

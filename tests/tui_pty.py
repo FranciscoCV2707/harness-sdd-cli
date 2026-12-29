@@ -18,7 +18,12 @@ def main():
         (root / "scripts").mkdir()
         (root / "feature_list.json").write_text('[{"name":"faro","status":"pending"}]')
         (root / "init.config.sh").touch()
-        (root / "scripts/harness").write_text('touch unexpected\n')
+        (root / "scripts/harness").write_text(
+            'if [ "$*" = "status --json" ]; then\n'
+            '  echo read >> reads\n'
+            """  echo '{"schema":1,"tasks":[],"resources":{},"warnings":["REVISION-PENDIENTE"]}'
+"""
+            'else touch unexpected; fi\n')
         second = root / "otro"
         (second / "tools/rbx").mkdir(parents=True)
         (second / "harness.py").write_text("open('unexpected', 'w')")
@@ -54,6 +59,16 @@ def main():
             expect(b"confi")
             os.write(master, b"n")
             time.sleep(0.15)
+            assert not (root / "reads").exists()
+            os.write(master, b"l")
+            expect(b"REVISION-PENDIENTE")
+            os.write(master, b"i")
+            expect(b"REVISION-PENDIENTE")
+            os.write(master, b"p")
+            expect(b"plazas")
+            os.write(master, b"y")
+            expect(b"inciertos")
+            assert (root / "reads").read_text().splitlines() == ["read"]
             os.write(master, b"q")
             expect(b"\x1b[?1049l")
             for _ in range(100):

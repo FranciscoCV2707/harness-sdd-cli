@@ -27,6 +27,8 @@ pub enum Factory {
     Status(Output),
     /// Imprimir la entrada JSON para ~/.openfactory/factories/ sin escribir nada
     Config,
+    /// Dar de alta esta carpeta en OpenFactory sin reemplazar registros
+    Register { name: String },
     /// Revisar la configuración del proyecto
     Audit(Output),
     /// Auditoría con historial del proyecto
@@ -137,6 +139,10 @@ fn claims(p: &Project) -> Result<BTreeMap<String, Claim>> {
                 let field =
                     |key: &str| data.lines().find_map(|l| l.strip_prefix(key)).unwrap_or("");
                 let attention = !field("attention=").is_empty()
+                    || p.root
+                        .join(".agent-team")
+                        .join(format!("launch-{name}"))
+                        .try_exists()?
                     || field("stopped=") == "1"
                     || field("stop_requested=") == "1";
                 if !attention && field("agent=").is_empty() {
@@ -169,10 +175,16 @@ fn claims(p: &Project) -> Result<BTreeMap<String, Claim>> {
                 (team::id(slug)?.to_owned(), Claim { agent, attention })
             }
         };
-        ensure!(
-            out.insert(task, claim).is_none(),
-            "Hay reservas duplicadas, revisa team status"
-        );
+        // A Roblox feature can have several tickets, one per file. Show
+        // the feature once and retain any outstanding review on its tickets.
+        out.entry(task)
+            .and_modify(|old: &mut Claim| {
+                old.attention |= claim.attention;
+                if old.agent != claim.agent {
+                    old.agent.clear();
+                }
+            })
+            .or_insert(claim);
     }
     Ok(out)
 }
@@ -217,14 +229,32 @@ pub fn status(p: &Project) -> Result<Value> {
         needs.push(json!({"who":p.kind.label(),"what":"Hay reservas fuera del tablero","why":"Revisa harness team status","closed":true}));
     }
     let at = utc(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs())?;
-    let facts = [
+    let history = crate::journal::summary(p).ok();
+    if let Some(summary) = &history {
+        if summary["uncertain"].as_u64().unwrap_or(0) > 0 {
+            needs.push(json!({"who":p.kind.label(),"what":"Envío sin confirmar","why":"Revisar history y team status","closed":true}));
+        }
+        if summary["last_check"].as_i64().is_some_and(|code| code != 0) {
+            needs.push(json!({"who":p.kind.label(),"what":"Falló la última prueba nocturna","why":"Revisar history y repetir la comprobación","closed":true}));
+        }
+    }
+    let mut facts = [
         ("tasks", rows.len()),
         ("done", done),
         ("spec-ready", ready),
         ("working", working.len()),
         ("needs", needs.len()),
     ]
-    .map(|(id, n)| json!({"id":id,"value":n,"at":at}));
+    .map(|(id, n)| json!({"id":id,"value":n,"at":at}))
+    .to_vec();
+    if let Some(history) = history {
+        if let (Some(code), Some(ts)) = (
+            history["last_check"].as_i64(),
+            history["checked_at"].as_u64(),
+        ) {
+            facts.push(json!({"id":"check-exit","value":code,"at":utc(ts)?}));
+        }
+    }
     Ok(json!({"facts":facts,"working":working,"needs":needs}))
 }
 
@@ -242,6 +272,50 @@ fn config(p: &Project) -> Result<Value> {
     Ok(
         json!({"name":name,"folder":p.root,"status":[executable,"--kind",p.kind.label(),"factory","status","--json"]}),
     )
+}
+
+fn register(p: &Project, name: &str) -> Result<Value> {
+    team::id(name)?;
+    let base = env::var_os("OPENFACTORY_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::home_dir().map(|d| d.join(".openfactory")))
+        .context("Define OPENFACTORY_HOME fuera del proyecto")?;
+    ensure!(
+        base.is_absolute() && !base.starts_with(&p.root),
+        "Usa una ruta absoluta de usuario fuera del proyecto"
+    );
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    let registry = base.join("factories");
+    builder.create(&registry)?;
+    ensure!(
+        fs::symlink_metadata(&registry)?.is_dir() && !registry.canonicalize()?.starts_with(&p.root),
+        "Registro de OpenFactory inseguro"
+    );
+    let path = registry.join(format!("{name}.json"));
+    let mut entry = config(p)?;
+    entry["name"] = json!(name);
+    for file in fs::read_dir(&registry)? {
+        let file = file?.path();
+        if file.extension().is_some_and(|ext| ext == "json") {
+            let existing: Value = serde_json::from_str(&read_record(&file)?)?;
+            if existing["folder"] == entry["folder"] {
+                ensure!(existing==entry,"Esta carpeta ya está registrada. Compara factory config con el archivo existente");
+                return Ok(json!({"file":file,"created":false}));
+            }
+        }
+    }
+    let mut tmp = tempfile::NamedTempFile::new_in(&registry)?;
+    serde_json::to_writer_pretty(&mut tmp, &entry)?;
+    tmp.as_file().sync_all()?;
+    tmp.persist_noclobber(&path)
+        .context("No se pudo crear el registro sin sobrescribir otro. Usa otro nombre")?;
+    Ok(json!({"file":path,"created":true}))
 }
 
 fn command(p: &Project) -> Result<Command> {
@@ -440,6 +514,10 @@ pub fn lines(v: &Value) -> Vec<String> {
 
 pub fn run(p: &Project, op: Factory) -> Result<i32> {
     let (v, output) = match op {
+        Factory::Register { name } => {
+            println!("{}", register(p, &name)?);
+            return Ok(0);
+        }
         Factory::Config => {
             println!("{}", serde_json::to_string_pretty(&config(p)?)?);
             return Ok(0);
