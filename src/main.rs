@@ -17,6 +17,9 @@ struct Cli {
     /// Carpeta del proyecto o de trabajo
     #[arg(short = 'C', long, default_value = ".", global = true)]
     project: PathBuf,
+    /// Perfil de recursos para esta invocación. Respeta las reglas del proyecto
+    #[arg(long, value_enum, global = true)]
+    power: Option<project::Power>,
     /// Elegir adaptador explícitamente
     #[arg(long, value_enum, global = true)]
     kind: Option<Kind>,
@@ -54,6 +57,10 @@ enum Action {
     Team(team::Team),
     /// Ver qué puede avanzar y qué está bloqueado
     Plan,
+    /// Capacidad y política de ejecución
+    Resources,
+    /// Rigor de SDD o ajuste persistente de rendimiento en Roblox
+    Profile { name: Option<String> },
     // commands
 }
 
@@ -62,7 +69,8 @@ fn app(cli: Cli) -> Result<i32> {
         return install::run(&cli.project, cli.kind, opt);
     }
     // preflight
-    let p = Project::find(&cli.project, cli.kind)?;
+    let mut p = Project::find(&cli.project, cli.kind)?;
+    p.power = cli.power;
     let command = cli.command.unwrap_or_else(|| {
         if io::stdin().is_terminal() && io::stdout().is_terminal() {
             Action::Tui { live: false, interval: 15 }
@@ -96,6 +104,18 @@ fn app(cli: Cli) -> Result<i32> {
         Action::Plan => return match p.kind {
             Kind::Sdd => p.run(&["team", "plan"]),
             Kind::Roblox => p.run(&["plan", "check", "--json"]),
+        },
+        Action::Resources => return match p.kind {
+            Kind::Sdd => p.run(&["resources", "--json"]),
+            Kind::Roblox => p.run(&["perf", "status"]),
+        },
+        Action::Profile { name } => return match (p.kind, name.as_deref()) {
+            (Kind::Sdd, None) => p.run(&["profile"]),
+            (Kind::Sdd, Some(s @ ("eco" | "lite" | "standard" | "full"))) => p.run(&["profile", s]),
+            (Kind::Roblox, None) => p.run(&["perf", "status"]),
+            (Kind::Roblox, Some(s @ ("auto" | "ultraeco" | "eco" | "balanceado" | "rendimiento"))) =>
+                p.run(&["perf", "set", s]),
+            _ => anyhow::bail!("Perfil desconocido para este proyecto. Consulta harness profile"),
         },
         // dispatch
     }

@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn narrow_wide_empty_and_navigation() -> Result<()> {
         let temp = tempfile::tempdir()?;
-        let p = Project { root: temp.path().to_owned(), kind: Kind::Roblox };
+        let p = Project { power: None, root: temp.path().to_owned(), kind: Kind::Roblox };
         let mut v = View::new(&p, false);
         v.navigate(false);
         for (w, h) in [(20, 5), (60, 16), (110, 30)] {

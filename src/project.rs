@@ -21,8 +21,30 @@ impl Kind {
     }
 }
 
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum Power {
+    Auto,
+    Eco,
+    Balanced,
+    Performance,
+}
+
+impl Power {
+    fn name(self, kind: Kind) -> &'static str {
+        match (self, kind) {
+            (Self::Auto, _) => "auto",
+            (Self::Eco, _) => "eco",
+            (Self::Balanced, Kind::Sdd) => "balanced",
+            (Self::Balanced, Kind::Roblox) => "balanceado",
+            (Self::Performance, Kind::Sdd) => "performance",
+            (Self::Performance, Kind::Roblox) => "rendimiento",
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Project {
+    pub power: Option<Power>,
     pub root: PathBuf,
     pub kind: Kind,
 }
@@ -42,7 +64,7 @@ impl Project {
                 _ if dir.join(".git").exists() => break,
                 _ => continue,
             };
-            return Ok(Self { root: dir.to_owned(), kind });
+            return Ok(Self { root: dir.to_owned(), kind, power: None });
         }
         bail!("No se detectó un proyecto instalado en {}. Usa -C RUTA o init", path.display())
     }
@@ -76,6 +98,13 @@ impl Project {
                 cmd
             }
         };
+        if let Some(level) = self.power {
+            let name = level.name(self.kind);
+            match self.kind {
+                Kind::Sdd => { cmd.env("HARNESS_RESOURCE_PROFILE", name); }
+                Kind::Roblox => { cmd.args(["--power", name]); }
+            }
+        }
         local(&mut cmd).current_dir(&self.root);
         cmd
     }

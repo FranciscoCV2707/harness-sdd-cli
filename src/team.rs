@@ -63,7 +63,7 @@ mod tests {
     #[test]
     fn prevent_accidental_launch() {
         for kind in [Kind::Sdd, Kind::Roblox] {
-            let p = Project { kind, root: ".".into() };
+            let p = Project { power: None, kind, root: ".".into() };
             assert!(run(&p, Team::Run { included: false }).unwrap_err().to_string().contains("--included"));
         }
         assert!(id("RBX-001").is_ok());

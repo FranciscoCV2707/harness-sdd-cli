@@ -8,3 +8,5 @@ Abre `harness tui` para navegar tareas y acciones. Pulsa `l` para activar las le
 Usa `cargo test` para las pruebas locales.
 
 Usa `harness team doctor`, `team quota`, `team plan` y `team status`. Solo `team run --included` inicia agentes. Verifica antes las suscripciones y desactiva las recargas.
+
+`harness resources` muestra la política nativa. Usa `--power eco` para una orden. `profile` consulta el ajuste persistente, que en SDD se refiere al rigor de las pruebas.

@@ -11,6 +11,9 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Plan y dependencias", &["team", "plan"]));
             sections.push(("Estado de Herdr", &["team", "status"]));
             sections.push(("Preparar equipo", &["team", "propose"]));
+            sections.push(("Recursos compartidos", &["resources"]));
+            sections.push(("Rigor y controles", &["profile"]));
+            sections.push(("Inventario de copias", &["team", "inventory"]));
             // sdd
         }
         Kind::Roblox => {
@@ -19,6 +22,8 @@ pub fn entries(kind: Kind) -> Vec<Entry> {
             sections.push(("Simular reparto", &["crew", "start"]));
             sections.push(("Reservas de Herdr", &["crew", "status"]));
             sections.push(("Cola y bloqueos", &["queue", "show"]));
+            sections.push(("Rendimiento", &["perf", "status"]));
+            sections.push(("Medición anterior", &["perf", "report"]));
             // rbx
         }
     }
