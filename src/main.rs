@@ -17,6 +17,7 @@ mod routing;
 mod skills;
 mod snapshot;
 mod starter;
+mod supervise;
 mod team;
 mod terminal;
 mod tui;
@@ -43,9 +44,9 @@ Uso   harness [-C RUTA] [--kind sdd|roblox] [--power PERFIL] COMANDO
 Primeros pasos       home  deps  new  open  init  doctor  setup  upgrade
 Proyecto y tareas    board  status  plan  brief  inbox  projects  fleet  detect
 Agentes              team  route  roles  handoff  proposal  night  history
-                     recover  resume  stop
-Pruebas              check  report  audit  compare  python
-Git y entrega        git  diff  ci  hooks  branch  publish  update
+                     recover  resume  stop  supervise
+Pruebas              check  report  audit  compare  python  run  build
+Git y entrega        git  diff  ci  hooks  branch  publish  update  monitor  artifacts
 Consumo y cuotas     resources  budget  no-extras  usage  stats  goal
 Perfiles             profile  config
 Guías y conexiones   guia  skills  factory  herdr
@@ -79,6 +80,35 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Vigilar pruebas, compilación o cambios con límites. Sin enviar tareas a IA
+    Supervise(supervise::Options),
+    /// Crear build/game.rbxlx en Roblox sin subir el juego
+    Build,
+    /// Ejecutar un comando con las restricciones del proyecto SDD
+    Run {
+        #[arg(last=true,num_args=1..,required=true)]
+        argv: Vec<String>,
+    },
+    /// Seguir la integración continua de origin/main con SDD y gh
+    Monitor {
+        #[arg(long)]
+        fetch: bool,
+        #[arg(long,value_parser=clap::value_parser!(u32).range(30..=86400))]
+        watch: Option<u32>,
+        #[arg(long, default_value = "ci.yml")]
+        workflow: String,
+    },
+    /// Inspeccionar artefactos SDD. Solo --apply autoriza limpiar
+    Artifacts {
+        #[arg(long, default_value_t = 168)]
+        older_hours: u32,
+        #[arg(long, default_value_t = 0)]
+        min_kib: u32,
+        #[arg(long)]
+        builds: bool,
+        #[arg(long)]
+        apply: bool,
+    },
     /// Verificar el equipo o preparar Git, Bash y Python en Windows
     Deps(deps::Options),
     /// Ejecutar con el Python detectado, incluido el privado de Windows
@@ -336,6 +366,75 @@ fn app(cli: Cli) -> Result<i32> {
         }
     });
     match command {
+        Action::Supervise(opts) => return supervise::run(&p, opts),
+        Action::Build => {
+            anyhow::ensure!(
+                p.kind == Kind::Roblox,
+                "En SDD configura BUILD_CMD y ejecuta harness check"
+            );
+            return p.run(&["build"]);
+        }
+        Action::Run { argv } => {
+            anyhow::ensure!(
+                p.kind == Kind::Sdd,
+                "En Roblox usa harness supervise check o harness supervise build"
+            );
+            return project::execute(p.command().args(["run", "--"]).args(argv));
+        }
+        Action::Monitor {
+            fetch,
+            watch,
+            workflow,
+        } => {
+            anyhow::ensure!(
+                p.kind == Kind::Sdd,
+                "Para seguir la CI de un juego usa harness ci"
+            );
+            anyhow::ensure!(
+                workflow
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+                    && (workflow.ends_with(".yml") || workflow.ends_with(".yaml"))
+                    && !workflow.starts_with('-'),
+                "Elige un archivo .yml o .yaml de Actions"
+            );
+            let mut cmd = p.command();
+            cmd.args(["monitor", "--workflow", &workflow]);
+            if fetch {
+                cmd.arg("--fetch");
+            }
+            if let Some(n) = watch {
+                cmd.arg("--watch").arg(n.to_string());
+            }
+            return project::execute(&mut cmd);
+        }
+        Action::Artifacts {
+            older_hours,
+            min_kib,
+            builds,
+            apply,
+        } => {
+            anyhow::ensure!(
+                p.kind == Kind::Sdd,
+                "Esta revisión requiere la plantilla general SDD"
+            );
+            let mut cmd = p.command();
+            cmd.args([
+                "team",
+                "artifacts",
+                "--older-hours",
+                &older_hours.to_string(),
+                "--min-kib",
+                &min_kib.to_string(),
+            ]);
+            if builds {
+                cmd.arg("--builds");
+            }
+            if apply {
+                cmd.arg("--apply");
+            }
+            return project::execute(&mut cmd);
+        }
         Action::Config => println!(
             "{}",
             serde_json::json!({

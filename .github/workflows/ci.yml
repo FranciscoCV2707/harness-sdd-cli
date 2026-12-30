@@ -55,6 +55,7 @@ jobs:
           checkout_ref sdd AlexisSM377/harness-ssd-template fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7
           checkout_ref roblox FranciscoCV2707/roblox-sdd-harness 961e9d0aece4caeed28ea4bb9c7329408ace2ca2
           if [[ "$RUNNER_OS" == "Linux" || "$RUNNER_OS" == "Windows" ]]; then export TEST_BOOTSTRAP=1; fi
+          python tests/supervision.py target/debug/harness
           python tests/contracts.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
       - run: cargo test --locked --all-targets
         if: success() || failure()
@@ -64,13 +65,13 @@ jobs:
         run: python tests/package.py debug test-dist
       - name: Build release
         if: >-
-          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.1.0')
+          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
         run: |
           cargo build --release --locked --bin harness
           python tests/package.py release dist
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: >-
-          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.1.0')
+          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
         with:
           name: harness-${{ matrix.os }}
           path: dist/*
@@ -79,7 +80,7 @@ jobs:
   apple-silicon:
     # Cross-compile with the Apple SDK. Validate architecture and ad-hoc signature.
     if: >-
-      github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event.repository.private == false && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.1.0')
+      github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event.repository.private == false && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
     runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
@@ -106,7 +107,7 @@ jobs:
   release:
     needs: [test, apple-silicon]
     if: >-
-      github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.1.0')
+      github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -124,4 +125,4 @@ jobs:
           for file in harness-linux-x86_64 harness-macos-x86_64 harness-macos-arm64 harness-windows-x86_64.exe; do
             sha256sum -c "$file.sha256"
           done
-          gh release create v3.1.0 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Harness SDD CLI 3.1.0" --notes "Windows sin WSL para los flujos principales, instalación guiada con harness deps, categorías y guía de acciones en español. Descarga el ejecutable de tu sistema o usa los instaladores del README. Cada binario tiene un archivo SHA-256."
+          gh release create v3.2.0 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Harness SDD CLI 3.2.0" --notes "Asistente de idea a tareas, elección de cliente por suscripción, compiladores por proyecto y supervisión avanzada en Windows. Descarga el ejecutable de tu sistema o usa los instaladores del README. Cada binario tiene un archivo SHA-256."
