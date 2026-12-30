@@ -2,6 +2,7 @@
 
 | Versión | Cambio principal |
 | --- | --- |
+| 3.1.0 | Asistente para Windows x64, Git Bash y Python privados, herramientas de Roblox 24, recursos Win32, nueve categorías, ayuda por acción y búsqueda en español |
 | 3.0.0 | Binarios por plataforma, actualización voluntaria, configuración y guía de migración desde 2.0 |
 | 2.9.0 | Propuestas directas para SDD y Roblox, revisión de cuota y desacoplamiento de consolas en Windows |
 | 2.8.0 | Menú inicial, plantillas con pruebas, seguimiento simultáneo, avisos, temas, ratón y buscador |

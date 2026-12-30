@@ -226,6 +226,46 @@ pub fn install(git: bool, python: bool) -> Result<()> {
     Ok(())
 }
 
+fn studio_command(appdata: &Path) -> Command {
+    // Launch the user App Installer alias by its full path. Never resolve an
+    // executable of the same name supplied by the current project.
+    let mut cmd = Command::new(appdata.join(r"Microsoft\WindowsApps\winget.exe"));
+    cmd.current_dir(appdata).args([
+        "install",
+        "--id",
+        "Roblox.RobloxStudio",
+        "--exact",
+        "--source",
+        "winget",
+        "--no-upgrade",
+    ]);
+    cmd
+}
+
+pub(super) fn studio(yes: bool) -> Result<i32> {
+    let appdata = PathBuf::from(env::var_os("LOCALAPPDATA").context("Falta LOCALAPPDATA")?);
+    ensure!(
+        appdata.is_absolute(),
+        "LOCALAPPDATA debe ser una ruta absoluta"
+    );
+    let versions = appdata.join(r"Roblox\Versions");
+    if versions.read_dir().is_ok_and(|mut dirs| {
+        dirs.any(|d| d.is_ok_and(|e| e.path().join("RobloxStudioBeta.exe").is_file()))
+    }) {
+        println!("Roblox Studio ya está instalado.");
+        return Ok(0);
+    }
+    println!("Opcional · instalar Roblox Studio con WinGet (Roblox.RobloxStudio). El instalador puede pedirte que revises sus condiciones.");
+    if !yes && !crate::install::confirm("¿Abrir la instalación de Roblox Studio?")? {
+        return Ok(0);
+    }
+    let result=crate::project::local(&mut studio_command(&appdata)).status()
+        .context("No se pudo abrir WinGet. Comprueba el Instalador de aplicación de Windows o visita https://create.roblox.com/")?;
+    ensure!(result.success(),"WinGet no completó la instalación ({result}). Revisa los mensajes o usa https://create.roblox.com/");
+    println!("Abre Roblox Studio e inicia sesión para probar el juego.");
+    Ok(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,5 +283,27 @@ mod tests {
             .contains("SHA-256"));
         assert!(managed(temp.path(), &pkg).is_none());
         Ok(())
+    }
+
+    #[test]
+    fn studio_is_optional_and_never_auto_accepts_terms() {
+        let root = Path::new(r"C:\Runtime");
+        let cmd = studio_command(root);
+        assert_eq!(
+            cmd.get_program(),
+            root.join(r"Microsoft\WindowsApps\winget.exe")
+        );
+        assert_eq!(
+            cmd.get_args().collect::<Vec<_>>(),
+            [
+                "install",
+                "--id",
+                "Roblox.RobloxStudio",
+                "--exact",
+                "--source",
+                "winget",
+                "--no-upgrade"
+            ]
+        );
     }
 }

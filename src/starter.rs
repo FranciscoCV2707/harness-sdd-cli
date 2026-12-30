@@ -98,7 +98,7 @@ pub fn scaffold(p: &Project, stack: &str) -> Result<()> {
 const WEB_STEPS: &str = r#"La lista debe aceptar tareas, marcarlas como hechas y mostrar cuántas faltan. Se conserva en el navegador si permite almacenamiento local.
 
 1. Desde la raíz ejecuta `node --test app/model.test.mjs` con Node.js 18 o posterior.
-2. Sirve solo la aplicación con `python3 -m http.server 8000 --bind 127.0.0.1 --directory app`. En Windows puedes usar `py -3` en lugar de `python3`.
+2. Sirve solo la aplicación con `harness python -m http.server 8000 --bind 127.0.0.1 --directory app`.
 3. Abre [la lista](http://127.0.0.1:8000/), añade dos tareas y marca una con la barra espaciadora. Debe quedar una pendiente. Recarga y comprueba que se mantiene.
 4. Para detener el servidor pulsa Ctrl+C.
 "#;
@@ -263,9 +263,9 @@ self.addEventListener('fetch', event => {
 
 const DESKTOP_STEPS: &str = r#"Crea una lista de pendientes durante la sesión. Necesitas Python 3 y, para la ventana, Tkinter.
 
-1. Ejecuta `python3 -m unittest discover -s app`. Las pruebas funcionan sin escritorio.
-2. Abre `python3 app/main.py`, escribe una tarea y pulsa Intro. Selecciónala y pulsa **Completar** para retirarla.
-3. Cierra la ventana para vaciar la lista. En Windows usa `py -3` en lugar de `python3`.
+1. Ejecuta `harness python -m unittest discover -s app`. Las pruebas funcionan sin escritorio.
+2. Abre `harness python app/main.py`, escribe una tarea y pulsa Intro. Selecciónala y pulsa **Completar** para retirarla.
+3. Cierra la ventana para vaciar la lista.
 "#;
 const DESKTOP: &str = r#"def add(items, text):
     title = text.strip()

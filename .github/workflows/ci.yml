@@ -54,7 +54,7 @@ jobs:
           }
           checkout_ref sdd AlexisSM377/harness-ssd-template fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7
           checkout_ref roblox FranciscoCV2707/roblox-sdd-harness 961e9d0aece4caeed28ea4bb9c7329408ace2ca2
-          if [[ "$RUNNER_OS" == "Linux" ]]; then export TEST_BOOTSTRAP=1; fi
+          if [[ "$RUNNER_OS" == "Linux" || "$RUNNER_OS" == "Windows" ]]; then export TEST_BOOTSTRAP=1; fi
           python tests/contracts.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
       - run: cargo test --locked --all-targets
         if: success() || failure()

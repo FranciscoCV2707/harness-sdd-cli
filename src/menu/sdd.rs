@@ -38,7 +38,7 @@ pub(super) fn items(category: Category) -> &'static [Item] {
              "Indica qué agentes trabajan en cada tarea y qué reservas siguen activas.",
              "Busca la tarea que te interesa y comprueba si ya tiene responsable.",
              "Espera a que termine el trabajo activo antes de reasignarlo."),
-            ("Preparar equipo", Script(&["team","propose"]), Edit,
+            ("Proponer equipo de agentes", Script(&["team","propose"]), Edit,
              "Redacta una propuesta de equipo sin iniciar agentes.",
              "Comprueba primero los clientes disponibles y los límites de tu plan.",
              "Revisa .claude/agent-team.md antes de aprobar cualquier reparto."),

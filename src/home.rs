@@ -420,6 +420,10 @@ fn download(kind: Kind, dst: &Path) -> Result<()> {
         &["checkout", "--detach", "--quiet", rev],
     ] {
         let mut git = Command::new("git");
+        // A private PortableGit may not have a system-level CA configuration.
+        // Use the Windows certificate store without changing Git preferences.
+        #[cfg(windows)]
+        git.args(["-c", "http.sslBackend=schannel"]);
         project::local(&mut git)
             .current_dir(dst)
             .env("GIT_TERMINAL_PROMPT", "0")

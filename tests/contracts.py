@@ -56,6 +56,9 @@ def main():
             assert "Descargando" not in run(base, "deps", "--install", "--portable", "--yes")
             print("Portable Git + Python OK", flush=True)
 
+        version = run(base, "python", "-I", "-c", "import sys; print(sys.platform)").strip()
+        assert version == os.sys.platform, version
+
         app = base / "demo"
         run(base, "init", app, "--source", sdd, "--yes")
         assert run(app, "detect", parsed=True)["adapter"] == "sdd"
@@ -109,13 +112,18 @@ def main():
         if os.name == "nt":
             run(game, "deps", "--install", "--tools", "--yes")
             assert list((game / ".rbx").rglob("rojo.exe"))
-            print("Roblox tools OK", flush=True)
+            run(game, "python", "harness.py", "build")
+            place = game / "build" / "game.rbxlx"
+            assert place.stat().st_size > 100 and b"<roblox" in place.read_bytes()[:256]
+            print("Roblox tools + build/game.rbxlx OK", flush=True)
         extra = base / "FaroDos"
         source = [] if os.environ.get("TEST_BOOTSTRAP") else ["--source", roblox]
         run(base, "new", extra, "--stack", "roblox", *source, "--yes")
         assert run(extra, "detect", parsed=True)["adapter"] == "roblox"
         projects = run(base, "open", "--all", parsed=True)
         assert len(projects) == 4
+        if os.environ.get("TEST_BOOTSTRAP"):
+            print("SDD + Roblox new from GitHub OK", flush=True)
         print("Roblox OK")
 
 

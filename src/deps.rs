@@ -26,7 +26,10 @@ pub struct Options {
     /// Ejecutar además el setup del proyecto Roblox de confianza
     #[arg(long, requires = "install")]
     tools: bool,
-    /// Autorizar las descargas e instalaciones indicadas sin preguntar
+    /// Ofrecer también Roblox Studio mediante WinGet en Windows
+    #[arg(long, requires = "install")]
+    studio: bool,
+    /// Autorizar las descargas de la CLI. WinGet puede solicitar confirmación
     #[arg(long, requires = "install")]
     yes: bool,
     /// Diagnóstico para scripts, sin escribir ni descargar nada
@@ -153,6 +156,10 @@ fn install_base(opt: &Options) -> Result<bool> {
 }
 
 pub fn run(base: &Path, kind: Option<Kind>, opt: Options) -> Result<i32> {
+    ensure!(
+        !opt.studio || cfg!(windows),
+        "--studio requiere Windows y WinGet"
+    );
     let game = if opt.tools {
         let p = Project::find(base, kind)?;
         ensure!(
@@ -197,12 +204,25 @@ pub fn run(base: &Path, kind: Option<Kind>, opt: Options) -> Result<i32> {
         println!("Roblox · el script setup de {} descargará herramientas en .rbx. Usa solo proyectos de confianza.",project::clean(&p.root.display().to_string()));
         if opt.yes || install::confirm("¿Ejecutar setup y verificar las herramientas del juego?")?
         {
-            return p.run(&["setup"]);
+            let status = p.run(&["setup"])?;
+            if status != 0 {
+                return Ok(status);
+            }
+        } else {
+            return Ok(0);
         }
-    } else if Project::find(base, kind).is_ok_and(|p| p.kind == Kind::Roblox) {
-        println!("Para compilar el juego · harness deps --install --tools");
-    } else {
-        println!("Siguiente paso · harness new para crear un proyecto o harness open para abrirlo");
+    } else if !opt.studio {
+        if Project::find(base, kind).is_ok_and(|p| p.kind == Kind::Roblox) {
+            println!("Para compilar el juego · harness deps --install --tools");
+        } else {
+            println!(
+                "Siguiente paso · harness new para crear un proyecto o harness open para abrirlo"
+            );
+        }
+    }
+    #[cfg(windows)]
+    if opt.studio {
+        return windows::studio(opt.yes);
     }
     Ok(0)
 }
@@ -216,4 +236,17 @@ pub fn interactive(base: &Path) -> Result<i32> {
             ..Default::default()
         },
     )
+}
+
+pub fn python(base: &Path, args: Vec<std::ffi::OsString>) -> Result<i32> {
+    #[cfg(windows)]
+    let exe = project::windows::python().unwrap_or_default();
+    #[cfg(not(windows))]
+    let exe = PathBuf::from("python3");
+    let mut cmd = Command::new(exe);
+    project::local(&mut cmd)
+        .current_dir(project::native(base))
+        .args(["-X", "utf8"])
+        .args(args);
+    project::execute(&mut cmd)
 }

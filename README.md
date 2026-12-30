@@ -1,38 +1,107 @@
-# Harness SDD CLI 3.0.0
+# Harness SDD CLI 3.1.0
 
-Abre `harness` para crear un proyecto, retomar uno reciente o ver varias tareas en la misma terminal. Funciona con [Harness SDD](https://github.com/AlexisSM377/harness-ssd-template) y [Roblox SDD Harness](https://github.com/FranciscoCV2707/roblox-sdd-harness). La CLI y el panel de Ratatui están escritos en Rust. **Puedes usarlos sin instalar OpenFactory ni Herdr y sin abrir una cuenta de IA.**
+Crea una aplicación con [Harness SDD](https://github.com/AlexisSM377/harness-ssd-template) o un juego con [Roblox SDD Harness](https://github.com/FranciscoCV2707/roblox-sdd-harness). Un mismo panel en español te guía para instalar herramientas, elegir tareas, hacer pruebas y revisar cambios. Puedes empezar en **Windows x64 sin WSL2**, sin cuentas de IA y sin instalar OpenFactory ni Herdr.
+
+[Descargar para Windows](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.1.0/harness-windows-x86_64.exe) · [Linux y macOS](#instalar-en-linux-wsl2-y-macos) · [Guía del panel](#cómo-usar-el-panel) · [Lista de comandos](#referencia-rápida)
 
 ## Instalar en Windows
 
-**La forma más rápida** es descargar [harness-windows-x86_64.exe](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.0.0/harness-windows-x86_64.exe) y abrirlo. Para llamarlo como `harness` desde cualquier carpeta, ejecuta estas líneas en PowerShell. Puedes [revisar el instalador](install.ps1) antes de ejecutarlo.
+**Si prefieres usar el ratón**, descarga [harness-windows-x86_64.exe](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.1.0/harness-windows-x86_64.exe). Guárdalo en tu carpeta de trabajo y ábrelo. En **Preparar equipo** revisa lo que falta y confirma con `s` e Intro. Después elige **Nuevo proyecto** o **Abrir proyecto**. El menú **Cómo empezar** explica el recorrido.
+
+**Si prefieres usar PowerShell**, estas líneas instalan el comando `harness` para tu usuario y abren el asistente. Puedes [revisar el instalador](install.ps1) antes de ejecutarlo.
 
 ```powershell
-$script = Invoke-RestMethod https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.0.0/install.ps1
+$script = Invoke-RestMethod https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.1.0/install.ps1
 & ([scriptblock]::Create($script))
-harness --version
-harness
+harness deps --install
+harness home
 ```
 
-El instalador descarga la última versión publicada, comprueba SHA-256 y prueba el binario antes de reemplazarlo. Se instala en `%LOCALAPPDATA%\HarnessSDD\bin` y añade esa carpeta al PATH del usuario. No requiere administrador ni compilador. Si tenías otro programa llamado `harness`, revisa `Get-Command harness -All` y vuelve a abrir la terminal.
+Si ya tienes la CLI 3.0.0, ejecuta `harness upgrade --apply`, comprueba `harness --version` y continúa desde `harness deps --install`. Tus proyectos existentes se abren con `harness open RUTA`. La actualización de la CLI conserva las plantillas ya instaladas.
 
-Para Roblox puedes usar Windows nativo con Python 3.10 o posterior disponible como `python`. Para ejecutar los scripts de la plantilla SDD general en Windows, usa **WSL2** e instala el binario Linux dentro de WSL. La CLI permite leer tableros locales sin los intérpretes del proyecto. Para las terminales persistentes usa Windows 10 con ConPTY o Windows 11.
+### Qué instala cada opción
+
+| Acción | Para qué sirve | Qué cambia |
+| --- | --- | --- |
+| `harness deps` | Ver qué te falta para usar los dos harness | Solo revisa Git, Bash y Python. Con `--json` indica las rutas |
+| `harness deps --install` | Preparar Windows 10 u 11 x64 | Descarga solo los componentes que faltan. Enseña su tamaño y pide permiso |
+| `harness deps --install --portable` | Usar versiones privadas aunque ya existan en el equipo | Reutiliza las copias privadas si están listas |
+| `harness deps --install --tools` | Compilar y validar un juego desde su carpeta principal | Prepara la base y ejecuta el `setup` de Roblox. Verifica Rojo, Lune, StyLua, Selene, Luau LSP y los tipos de Roblox dentro de `.rbx` |
+| `harness deps --install --studio` | Abrir y jugar el resultado en Windows | Solicita a WinGet el paquete `Roblox.RobloxStudio`. El instalador y el inicio de sesión pueden requerir interacción |
+| `harness doctor` | Revisar lo que necesita un proyecto concreto | Ejecuta el diagnóstico de la plantilla. También puede señalar integraciones opcionales |
+
+El instalador de PowerShell verifica SHA-256 antes de reemplazar la CLI y agrega `%LOCALAPPDATA%\HarnessSDD\bin` al PATH del usuario. Si `harness` no aparece, vuelve a abrir PowerShell y revisa `Get-Command harness -All`. El ejecutable descargado directamente también funciona sin configurar el PATH.
+
+La CLI descarga [Git para Windows 2.56.1.2](https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2) con Git Bash y [Python 3.13.18](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) cuando hacen falta. Comprueba tamaño y SHA-256 **antes de extraerlos**. Guarda las copias en `%LOCALAPPDATA%\HarnessSDD\runtime`, sin permisos de administrador. Solo las añade al PATH de la CLI y sus procesos. Para usar ese intérprete ejecuta `harness python -V`. Puedes indicar otro directorio absoluto de confianza con `HARNESS_RUNTIME_DIR`.
+
+### Tu primer proyecto
+
+1. Abre `harness home` y elige **Nuevo proyecto**. Si te falta la base, el asistente te ofrece instalarla.
+2. Elige **Web** para una aplicación de ejemplo o **Roblox** para un juego. Escribe el nombre de una carpeta nueva, por ejemplo `MiJuego`. Revisa el origen y el destino antes de aceptar.
+3. En Roblox acepta las herramientas del juego si quieres compilarlo. En el panel pulsa **Tab → Proyecto y tareas → Revisar diseño**. Completa los datos que falten en el borrador. En una aplicación empieza con `ARRANQUE.md` y **Primeros pasos → Configurar pruebas**.
+4. Pulsa **Tab → Pruebas**, elige una comprobación y lee qué hará. Confirma solo en proyectos de confianza. En Roblox puedes ir después a **Git y entrega → Compilar juego** y abrir `build/game.rbxlx` con Studio.
+
+Si ya tienes ambos proyectos, puedes instalar la base, las herramientas de Roblox y el editor desde PowerShell. Sustituye `MiJuego` por la ruta real del juego.
+
+```powershell
+harness -C .\MiJuego deps --install --tools --studio
+```
+
+Para automatizar, `--yes` confirma solo las operaciones indicadas a la CLI. No acepta las condiciones de WinGet por ti. Si una descarga falla, revisa el acceso a `github.com` y `release-assets.githubusercontent.com` y repite el mismo comando. Si falta WinGet, puedes [obtener Studio en Roblox](https://create.roblox.com/).
+
+### Alcance de Windows nativo
+
+- La plantilla general utiliza Bash de Git para Windows y Python de Windows. La CLI evita el `bash.exe` de WSL. Admite crear proyectos, consultar tareas y recursos, planificar, revisar guías y ejecutar pruebas. El uso de CPU se mide durante la consulta y la RAM disponible viene de Windows.
+- En SDD, `check` reserva las plazas de la cuenta durante la comprobación y limita la compilación a un trabajo. Si otra comprobación tiene el bloqueo, termina con código 75. Los modos que requieren el supervisor, el monitor o la gestión de artefactos POSIX y las comprobaciones con `HARNESS_RESOURCE_LOAD_PERCENT` mayor que cero se detienen con aviso. Usa Linux para esos flujos.
+- Los comandos que tú declares en `init.config.sh` deben funcionar en Windows. Los compiladores de cada aplicación, como Cargo para Rust o Node.js para las pruebas web, y los clientes de IA se instalan por separado. El panel y el diagnóstico local no consumen créditos de IA. Las consolas persistentes requieren ConPTY.
+- Roblox ejecuta `harness.py` con Python nativo. Studio es opcional para consultar el tablero y compilar. Publicar o usar servicios externos requiere tus propios permisos.
+
+## Cómo usar el panel
+
+Pulsa **Tab** para elegir una categoría, **↑ ↓** para moverte e **Intro** para entrar. Cada ficha muestra qué hace, cómo usarla, qué puede cambiar, si necesita internet y qué hacer después. **Esc** retrocede. Para una orden pendiente, **s** confirma. Puedes seleccionar una fila con el ratón y volver a pulsarla para abrirla.
+
+![Panel real de ejemplo con instrucciones y efectos de la instalación de Roblox](docs/panel.svg)
+
+| Categoría | Cuándo entrar |
+| --- | --- |
+| Primeros pasos | Instalar requisitos, abrir proyectos o revisar el diagnóstico |
+| Proyecto y tareas | Elegir una tarea, consultar el plan o resolver bloqueos |
+| Agentes | Revisar clientes y preparar un reparto de trabajo |
+| Pruebas | Ejecutar una revisión rápida, una auditoría o una verificación completa |
+| Git y entrega | Revisar cambios, preparar una entrega o compilar el juego |
+| Consumo y cuotas | Consultar CPU, memoria, tokens, reservas y metas |
+| Perfiles | Ajustar el rigor de las pruebas o el rendimiento de Roblox |
+| Guías y conexiones | Buscar instrucciones locales y revisar conexiones opcionales |
+| Panel y terminales | Cambiar el aspecto, consultar avisos o abrir una terminal |
+
+Pulsa **?** o **F1** para ver la guía interactiva. Si sabes lo que quieres hacer, usa **Ctrl+K** y escribe, por ejemplo, `compilar juego` o `cuotas`. La búsqueda acepta palabras sin acentos. También puedes consultar las fichas sin ejecutar ninguna acción desde PowerShell, incluso antes de crear un proyecto.
+
+```sh
+harness guia
+harness guia pruebas
+harness guia verificacion completa
+harness --kind roblox guia compilar juego
+```
+
+Dentro de una carpeta se elige su guía automáticamente. Fuera de un proyecto se muestra SDD por defecto. Usa `--kind roblox` para ver las opciones del juego.
+
 
 ## Instalar en Linux, WSL2 y macOS
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.0.0/install.sh -o install-harness.sh
+curl -fsSL https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.1.0/install.sh -o install-harness.sh
 sh install-harness.sh
 export PATH="$HOME/.local/bin:$PATH"
 harness --version
 harness
 ```
 
-Si tu terminal no incluye `~/.local/bin`, guarda la línea `export` en `~/.bashrc` o `~/.zshrc`. El instalador selecciona Linux x86-64, macOS Intel o macOS Apple Silicon y comprueba el archivo con SHA-256. En macOS el binario se distribuye sin notarización de Apple. También puedes descargar los [ejecutables y sus sumas de verificación](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/tag/v3.0.0).
+Si tu terminal no incluye `~/.local/bin`, guarda la línea `export` en `~/.bashrc` o `~/.zshrc`. El instalador selecciona Linux x86-64, macOS Intel o macOS Apple Silicon y comprueba el archivo con SHA-256. En macOS el binario se distribuye sin notarización de Apple. También puedes descargar los [ejecutables y sus sumas de verificación](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/tag/v3.1.0).
 
 - Para actualizar el binario de usuario ejecuta `harness upgrade --apply`. Sin `--apply` solo muestra información. No hay actualizaciones automáticas.
-- Para fijar la versión, define `HARNESS_VERSION=v3.0.0` antes de ejecutar el instalador. `HARNESS_BIN_DIR` acepta una ruta absoluta alternativa. Para instalar sin conexión, coloca el binario y su `.sha256` en un directorio de confianza e indica la ruta en `HARNESS_OFFLINE_DIR`.
-- Para compilar desde el código fuente usa Rust estable reciente, 1.101 o posterior en Windows. Ejecuta `cargo install --git https://github.com/FranciscoCV2707/harness-sdd-cli.git --tag v3.0.0 --locked -j 2`.
-- La instalación del ejecutable es independiente de las herramientas de cada proyecto. La plantilla general usa Bash, Git y Python 3.9+. Para Roblox en Unix se usa `python3`. `harness doctor` identifica requisitos adicionales. Revisa `harness setup` antes de descargar herramientas.
+- Para fijar la versión, define `HARNESS_VERSION=v3.1.0` antes de ejecutar el instalador. `HARNESS_BIN_DIR` acepta una ruta absoluta alternativa. Para instalar sin conexión, coloca el binario y su `.sha256` en un directorio de confianza e indica la ruta en `HARNESS_OFFLINE_DIR`.
+- Para compilar desde el código fuente usa Rust estable reciente, 1.101 o posterior en Windows. Ejecuta `cargo install --git https://github.com/FranciscoCV2707/harness-sdd-cli.git --tag v3.1.0 --locked -j 2`.
+- En Linux y macOS prepara Git, Bash y Python 3.10 o posterior con tu gestor de paquetes. `harness deps` comprueba su disponibilidad y `harness deps --install --tools` prepara los binarios de Roblox en las plataformas admitidas por tu versión del juego.
 
 ## Crear o abrir un proyecto
 
@@ -68,7 +137,7 @@ harness -C ./Faro inbox
 harness -C ./Faro route --native
 ```
 
-El panel abre en modo local. Revisa los metadatos de cada tablero cada tres segundos y redibuja al recibir cambios o interacción. `--also` acepta varias rutas relativas a la carpeta donde ejecutaste la CLI. `--live` autoriza leer los paneles de **todos los proyectos indicados** mediante sus scripts. Con `l` activas solo el seleccionado. Se permiten dos consultas simultáneas de panel, con tope de 15 segundos y 4 MiB por lectura. El intervalo se puede ajustar de 5 a 3600 segundos.
+El panel abre en modo local. Revisa los metadatos de cada tablero cada tres segundos y redibuja al recibir cambios o interacción. `--also` acepta varias rutas relativas a la carpeta donde ejecutaste la CLI. `--live` autoriza leer los paneles de **todos los proyectos indicados** mediante sus scripts. Con `l` y después `s` autorizas la consulta del proyecto seleccionado. Se permiten dos consultas simultáneas de panel, con tope de 15 segundos (60 para SDD en Windows) y 4 MiB por lectura. El intervalo se puede ajustar de 5 a 3600 segundos.
 
 | Tecla o gesto | Acción |
 | --- | --- |
@@ -216,6 +285,6 @@ python3 tests/contracts.py target/debug/harness ../harness-ssd-template ../roblo
 python3 tests/package.py debug test-dist
 ```
 
-Las pruebas de pseudoterminal en Python se ejecutan en Linux o WSL. Las pruebas de contrato crean proyectos temporales y consultan los adaptadores reales. Las solicitudes a agentes se simulan sin credenciales. La prueba del instalador cubre rutas con espacios, reinstalación y rechazo de descargas alteradas.
+Las pruebas de pseudoterminal en Python se ejecutan en Linux o WSL. Las pruebas de contrato crean proyectos temporales y consultan los adaptadores reales. En Windows descargan las herramientas verificadas en una carpeta temporal, quitan Git y Python del PATH de prueba, instalan dos veces y comprueban una orden de prueba real de SDD y las herramientas de Roblox. Las solicitudes a agentes se simulan sin credenciales. La prueba del instalador cubre rutas con espacios, reinstalación y rechazo de descargas alteradas.
 
-La validación de esta versión usa [SDD fd8b8ac](https://github.com/AlexisSM377/harness-ssd-template/commit/fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7) y [Roblox 23.0.0 (6fcfc28)](https://github.com/FranciscoCV2707/roblox-sdd-harness/commit/6fcfc280183e8b8ddec804df68c3dfd788604fc9). La CI se ejecuta en repositorios públicos. Prueba Linux, Windows y macOS Intel. Para Apple Silicon compila de forma cruzada y comprueba la arquitectura y la firma local. Consulta el [historial por versión](CHANGELOG.md).
+La validación de esta versión usa [SDD fd8b8ac](https://github.com/AlexisSM377/harness-ssd-template/commit/fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7) y [Roblox 24.0.0 (961e9d0)](https://github.com/FranciscoCV2707/roblox-sdd-harness/commit/961e9d0aece4caeed28ea4bb9c7329408ace2ca2). La CI se ejecuta en repositorios públicos. Prueba Linux, Windows y macOS Intel. Para Apple Silicon compila de forma cruzada y comprueba la arquitectura y la firma local. Consulta el [historial por versión](CHANGELOG.md).

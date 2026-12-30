@@ -3,14 +3,15 @@ use super::{Action::*, Category::*, Effect::*, *};
 pub(super) fn items(category: Category) -> &'static [Item] {
     match category {
         Start => &[
-            ("Instalar requisitos y herramientas", Cli(&["deps","--install","--tools"]), Download,
-             "Instala Rojo, Lune y otras utilidades. En Windows x64 prepara también Git y Python.",
-             "Usa la copia principal de confianza. Revisa y confirma las descargas.",
-             "Ejecuta Comprobación rápida. Para jugar, instala Roblox Studio por separado."),
-            ("Preparar herramientas", Script(&["setup"]), Download,
-             "Descarga y verifica las versiones de herramientas que necesita el juego.",
-             "Usa la copia principal con Python instalado. Los archivos nuevos requieren internet.",
-             "Comprueba las herramientas en .rbx y ejecuta el diagnóstico."),
+            ("Instalar base y herramientas", Cli(&["deps","--install","--tools"]), Download,
+             "Instala Rojo, Lune, StyLua, Selene y Luau LSP. En Windows x64 prepara Git y Python si faltan.",
+             "Abre la carpeta principal del juego. Confirma las descargas solo si confías en su código.",
+             "Ejecuta Comprobación rápida. Para jugar en Windows, abre Roblox Studio."),
+            #[cfg(windows)]
+            ("Instalar Roblox Studio",Cli(&["deps","--install","--studio"]),Download,
+             "Instala el editor de Roblox con WinGet. Es opcional para revisar el tablero o compilar.",
+             "Revisa las condiciones del instalador de Windows y confirma si estás de acuerdo.",
+             "Abre Studio, inicia sesión y carga build/game.rbxlx después de compilar."),
             ("Diagnóstico completo", Script(&["doctor","--profile","all","--json"]), Inspect,
              "Revisa los requisitos de todos los perfiles, incluidos agentes y Studio.",
              "En el informe JSON busca las herramientas que faltan para lo que quieres hacer.",
@@ -45,6 +46,10 @@ pub(super) fn items(category: Category) -> &'static [Item] {
              "Si sigue ocupada, consulta al responsable antes de reasignarla."),
         ],
         Checks => &[
+            ("Verificar herramientas del juego", Script(&["setup"]), Download,
+             "Revisa las herramientas en .rbx y vuelve a descargar los archivos dañados o ausentes.",
+             "Usa la copia principal con Python instalado. Los archivos nuevos requieren internet.",
+             "Comprueba las herramientas en .rbx y ejecuta el diagnóstico."),
             ("Comprobación rápida", Script(&["quick","--json"]), Run,
              "Revisa el código Luau y ejecuta comprobaciones breves del juego.",
              "Prepara las herramientas y úsala tras un cambio pequeño en las reglas.",

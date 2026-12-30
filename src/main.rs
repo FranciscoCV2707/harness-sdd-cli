@@ -27,17 +27,41 @@ use clap::{Parser, Subcommand};
 use project::{Kind, Project};
 use std::path::PathBuf;
 
+const HELP: &str = concat!(
+    "Harness SDD CLI ",
+    env!("CARGO_PKG_VERSION"),
+    r#"  ·  SDD y Roblox
+
+¿Primera vez?
+  1. harness deps --install    Revisa los requisitos y prepara Windows
+  2. harness new               Crea un proyecto con el asistente
+  3. harness open              Abre un proyecto y pulsa Tab para explorar
+
+Uso   harness [-C RUTA] [--kind sdd|roblox] [--power PERFIL] COMANDO
+      Sin comando abre el panel. Consulta harness COMANDO --help para ver opciones.
+
+Primeros pasos       home  deps  new  open  init  doctor  setup  upgrade
+Proyecto y tareas    board  status  plan  brief  inbox  projects  fleet  detect
+Agentes              team  route  roles  handoff  proposal  night  history
+                     recover  resume  stop
+Pruebas              check  report  audit  compare  python
+Git y entrega        git  diff  ci  hooks  branch  publish  update
+Consumo y cuotas     resources  budget  no-extras  usage  stats  goal
+Perfiles             profile  config
+Guías y conexiones   guia  skills  factory  herdr
+Panel y terminales   tui  terminal  snapshot
+
+Ejemplos   harness guia pruebas   ·   harness --kind roblox guia compilar juego
+Perfiles   auto  eco  balanced  performance         -V  versión   -h  ayuda
+"#
+);
+
 #[derive(Parser)]
 #[command(
     name = "harness",
     version,
     about = "Harness SDD y Roblox SDD en tu terminal",
-    before_help = "¿Primera vez?
-  1. harness deps --install   · Revisa tu equipo y prepara Windows
-  2. harness new              · Elige un tipo de proyecto
-  3. harness                  · Abre el panel en tu carpeta
-
-Usa harness guia para explorar por categoría o harness guia pruebas para ver ejemplos."
+    override_help = HELP
 )]
 struct Cli {
     /// Carpeta del proyecto o de trabajo
@@ -57,6 +81,12 @@ struct Cli {
 enum Action {
     /// Verificar el equipo o preparar Git, Bash y Python en Windows
     Deps(deps::Options),
+    /// Ejecutar con el Python detectado, incluido el privado de Windows
+    Python {
+        /// Opciones, módulo o archivo de confianza, por ejemplo -m unittest
+        #[arg(num_args=1..,trailing_var_arg=true,allow_hyphen_values=true)]
+        args: Vec<std::ffi::OsString>,
+    },
     /// Explorar categorías y buscar instrucciones, por ejemplo "guia pruebas"
     #[command(name = "guia", visible_alias = "guide")]
     Guide {
@@ -264,6 +294,7 @@ fn app(cli: Cli) -> Result<i32> {
         return overview::fleet(&cli.project);
     }
     match cli.command {
+        Some(Action::Python { args }) => return deps::python(&cli.project, args),
         Some(Action::Guide { query }) => {
             let kind = cli
                 .kind
@@ -337,6 +368,7 @@ fn app(cli: Cli) -> Result<i32> {
             return p.run(&["status"]);
         }
         Action::Home
+        | Action::Python { .. }
         | Action::Guide { .. }
         | Action::Deps(_)
         | Action::New(_)
@@ -582,6 +614,11 @@ fn main() {
             1
         }
     };
+    #[cfg(windows)]
+    if code != 0 && std::env::args_os().len() == 1 && io::stdin().is_terminal() {
+        eprintln!("Pulsa Intro para cerrar. Puedes volver a abrir el asistente con harness home.");
+        let _ = io::stdin().read_line(&mut String::new());
+    }
     std::process::exit(code);
 }
 
@@ -592,6 +629,20 @@ mod tests {
 
     #[test]
     fn valid_command_tree() {
+        for cmd in Cli::command().get_subcommands() {
+            assert!(
+                HELP.split_whitespace().any(|name| name == cmd.get_name()),
+                "Falta {} en la ayuda",
+                cmd.get_name()
+            );
+        }
+        for category in menu::CATEGORIES {
+            assert!(
+                HELP.contains(category.name()),
+                "Falta {} en la ayuda",
+                category.name()
+            );
+        }
         Cli::command().debug_assert();
     }
 }
