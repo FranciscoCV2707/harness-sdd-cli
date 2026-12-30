@@ -71,12 +71,20 @@ jobs:
         run: |
           cargo build --release --locked --bin harness
           python tests/package.py release dist
-      - name: Verify native Apple Silicon executable
+      - name: Verify Apple Silicon and cross-compile Intel on the same Mac
         if: >-
           runner.os == 'macOS' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
         run: |
           lipo dist/harness-macos-arm64 -verify_arch arm64
           codesign --verify dist/harness-macos-arm64
+          rustup target add x86_64-apple-darwin
+          cargo build --locked --release --bin harness --target x86_64-apple-darwin -j 3
+          cp target/x86_64-apple-darwin/release/harness dist/harness-macos-x86_64
+          cd dist
+          lipo harness-macos-x86_64 -verify_arch x86_64
+          codesign --force --sign - harness-macos-x86_64
+          codesign --verify harness-macos-x86_64
+          shasum -a 256 harness-macos-x86_64 > harness-macos-x86_64.sha256
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: >-
           github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
@@ -85,35 +93,8 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 1
-  macos-intel:
-    # Cross-compile with the Apple SDK. Validate architecture and ad-hoc signature.
-    if: >-
-      github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event.repository.private == false && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - run: |
-          rustup default stable
-          rustup target add x86_64-apple-darwin
-          cargo build --locked --release --bin harness --target x86_64-apple-darwin -j 3
-          mkdir dist
-          cp target/x86_64-apple-darwin/release/harness dist/harness-macos-x86_64
-          cd dist
-          lipo harness-macos-x86_64 -verify_arch x86_64
-          codesign --force --sign - harness-macos-x86_64
-          codesign --verify harness-macos-x86_64
-          shasum -a 256 harness-macos-x86_64 > harness-macos-x86_64.sha256
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: harness-macos-intel
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 1
   release:
-    needs: [test, macos-intel]
+    needs: test
     if: >-
       github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
     runs-on: ubuntu-latest
