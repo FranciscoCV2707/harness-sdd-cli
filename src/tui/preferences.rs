@@ -88,12 +88,20 @@ impl Settings {
     }
     pub fn colors(&self) -> [Color; 3] {
         match self.theme {
-            1 => [Color::LightMagenta, Color::LightCyan, Color::LightGreen],
-            2 => [Color::Green, Color::Blue, Color::Magenta],
+            1 => [
+                Color::Rgb(220, 178, 255),
+                Color::Rgb(131, 224, 252),
+                Color::Rgb(251, 188, 143),
+            ],
+            2 => [
+                Color::Rgb(156, 224, 145),
+                Color::Rgb(245, 212, 151),
+                Color::Rgb(255, 159, 180),
+            ],
             _ => [
-                Color::Rgb(91, 225, 185),
-                Color::Rgb(144, 184, 255),
-                Color::Rgb(255, 203, 110),
+                Color::Rgb(70, 220, 202),
+                Color::Rgb(129, 180, 255),
+                Color::Rgb(243, 195, 111),
             ],
         }
     }

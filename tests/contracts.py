@@ -46,7 +46,7 @@ def main():
         if os.name == "nt":
             env["USERPROFILE"] = tmp
             # Use Windows system tools alone. Never borrow Python or Git from CI.
-            win = Path(env["SystemRoot"])
+            win = Path(env["SYSTEMROOT"])
             env["PATH"] = os.pathsep.join(map(str, (win / "System32", win)))
             env["HARNESS_RUNTIME_DIR"] = str(base / "Harness tools")
             assert not run(base, "deps", "--json", parsed=True)["ready"]

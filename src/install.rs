@@ -13,7 +13,7 @@ pub struct Install {
     /// Clon local de harness-ssd-template o roblox-sdd-harness
     #[arg(long)]
     pub source: PathBuf,
-    /// Nombre del proyecto. Por defecto se usa el nombre del directorio
+    /// Nombre del proyecto. SDD adapta el nombre de la carpeta si no se indica
     #[arg(long)]
     pub name: Option<String>,
     /// Plan JSON de Roblox en lugar del borrador
@@ -48,6 +48,22 @@ fn valid_name(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 
+// SDD inserts this identifier in shell configuration. Only derive the
+// default, keeping explicit --name values subject to strict validation.
+fn sdd_identifier(folder: &str) -> String {
+    let slug = folder
+        .split(|c: char| !c.is_ascii_alphanumeric() && !"-_.".contains(c))
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    let name = slug.trim_start_matches(|c: char| !c.is_ascii_alphanumeric());
+    if name.is_empty() {
+        "Proyecto".to_owned()
+    } else {
+        name.to_owned()
+    }
+}
+
 pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
     let src = base
         .join(&opt.source)
@@ -78,15 +94,30 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
         !dst.starts_with(&src) && !src.starts_with(&dst),
         "Separa origen y destino"
     );
-    let name = opt
-        .name
-        .as_deref()
-        .or_else(|| dst.file_name()?.to_str())
-        .context("Indica --name")?;
+    let default_name;
+    let name = match &opt.name {
+        Some(name) => name.as_str(),
+        None => {
+            let folder = dst
+                .file_name()
+                .and_then(|s| s.to_str())
+                .context("Indica --name")?;
+            if kind == Kind::Sdd {
+                default_name = sdd_identifier(folder);
+                &default_name
+            } else {
+                folder
+            }
+        }
+    };
     ensure!(
         !name.is_empty() && !name.starts_with('-') && !name.chars().any(char::is_control),
         "Nombre inválido"
     );
+    #[cfg(windows)]
+    if !opt.dry_run && !crate::deps::prepare()? {
+        return Ok(0);
+    }
     let mut cmd;
     let mut init_git = false;
     match kind {
@@ -132,7 +163,12 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
             cmd.arg(native(&dst)).arg(name);
         }
     }
-    println!("{} · {} → {}", kind.label(), src.display(), dst.display());
+    println!(
+        "{} · {} → {}",
+        kind.label(),
+        native(&src).display(),
+        native(&dst).display()
+    );
     if init_git {
         println!("Se inicializará Git en el destino.");
     }
@@ -159,7 +195,10 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
     }
     let code = execute(&mut cmd)?;
     if code == 0 {
-        println!("Entra en {} y ejecuta harness doctor.", dst.display());
+        println!(
+            "Entra en {} y ejecuta harness doctor.",
+            native(&dst).display()
+        );
         if kind == Kind::Sdd {
             println!("Si ya hay historial, crea una rama de trabajo antes de confirmar la instalación. \
                 En un repo nuevo revisa el primer commit antes de crear la rama. Activa hooks y revisa setup.");
@@ -177,6 +216,10 @@ mod tests {
     #[test]
     fn identifiers_for_template() {
         assert!(valid_name("web-v2.1_ok"));
+        assert_eq!(sdd_identifier("Inicio Rust"), "Inicio-Rust");
+        assert_eq!(sdd_identifier("..Mi app & archivos"), "Mi-app-archivos");
+        assert_eq!(sdd_identifier("東京"), "Proyecto");
+        assert_eq!(sdd_identifier("web-v2.1_ok"), "web-v2.1_ok");
         for value in ["-f", "", "$(date)", "x\"y", "a/b", "..", "x\ny"] {
             assert!(!valid_name(value));
         }

@@ -17,7 +17,7 @@ use ratatui::{
     layout::{Constraint, Layout},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, List, ListState, Paragraph},
+    widgets::{Block, BorderType, List, ListState, Paragraph, Wrap},
 };
 use std::{
     fs::{self, File},
@@ -95,7 +95,50 @@ pub fn remember(projects: &[Project]) -> Result<()> {
     Ok(())
 }
 
-fn choose(heading: &str, labels: &[String]) -> Result<Option<usize>> {
+type Hint = (&'static str, &'static str);
+
+const START: &[Hint]=&[
+    ("Crea una aplicación o un juego desde una plantilla. Si falta Git o Python en Windows, te ofreceré instalarlo.", "Elige un tipo de proyecto, escribe el nombre de una carpeta nueva y confirma la descarga."),
+    ("Busca la carpeta de un proyecto que ya tenga SDD o Roblox.", "Escribe o pega su ruta. Se abrirá el tablero local. Pulsa Tab para elegir qué hacer."),
+    ("Detecta Git, Bash y Python. En Windows x64 puedes instalar lo que falte para ambos harness.", "Revisa las descargas antes de aceptar. Después elige Nuevo proyecto."),
+    ("Aprende a crear tu primer proyecto y a moverte por el panel sin ejecutar comandos.", "Elige un tema con las flechas. Pulsa Esc para volver al inicio."),
+    ("Añade SDD a una aplicación que ya existe. La plantilla escribirá archivos en esa carpeta.", "Guarda tus cambios y revisa el destino. Si ya tiene un harness, elige Abrir proyecto."),
+    ("Abre todos los proyectos recientes disponibles en un solo panel.", "Pulsa n para cambiar de proyecto y Espacio para volver a las tareas."),
+];
+const STACK: &[Hint] = &[
+    (
+        "Una lista de tareas para el navegador. Incluye HTML, CSS y JavaScript.",
+        "Abre ARRANQUE.md para servir la aplicación. Las pruebas de JavaScript usan Node.js.",
+    ),
+    (
+        "Crea una ventana de escritorio en Python con una lista de tareas.",
+        "Lee ARRANQUE.md para abrirla y probarla. La interfaz necesita Tkinter.",
+    ),
+    (
+        "Crea una aplicación web que puedes instalar desde el navegador y usar sin conexión.",
+        "Sirve la carpeta app siguiendo ARRANQUE.md y ábrela desde el navegador.",
+    ),
+    (
+        "Crea una utilidad de consola para contar palabras y caracteres, con sus pruebas.",
+        "Para compilar la aplicación necesitarás Rust y Cargo. Lee ARRANQUE.md.",
+    ),
+    (
+        "Crea un juego con un borrador de diseño. Puedes preparar las herramientas aquí mismo.",
+        "Elige una carpeta nueva. Después revisa el plan y las tareas antes de compilar.",
+    ),
+    (
+        "Instala la plantilla general para tu propio lenguaje, sin aplicación de ejemplo.",
+        "Configura las pruebas del proyecto en init.config.sh y usa harness check.",
+    ),
+];
+const FIRST_STEPS: &[Hint]=&[
+    ("En Inicio, elige Preparar equipo. Comprueba qué falta y confirma solo las descargas que quieras instalar.", "Para Roblox también podrás instalar las herramientas del juego al crearlo."),
+    ("Elige Nuevo proyecto, selecciona una plantilla y escribe una ruta nueva, por ejemplo MiJuego.", "Si ya tienes un proyecto con harness, usa Abrir proyecto y pega su ruta."),
+    ("Abre el tablero y pulsa Tab. Elige una categoría con las flechas, pulsa Intro y lee la ficha de la acción.", "Ctrl+K busca por palabras. Pulsa ? para ver la guía o Esc para volver."),
+    ("Pulsa Espacio, elige una tarea y lee su descripción. Con b puedes revisar el encargo antes de compartirlo.", "Usa Tab y entra en Pruebas. Las acciones que ejecutan comandos piden confirmación."),
+];
+
+fn choose(heading: &str, labels: &[String], hints: &[Hint]) -> Result<Option<usize>> {
     ensure!(
         tty(),
         "Abre una terminal interactiva o proporciona los argumentos"
@@ -107,38 +150,96 @@ fn choose(heading: &str, labels: &[String]) -> Result<Option<usize>> {
         let mut list_area = ratatui::layout::Rect::default();
         loop {
             terminal.draw(|f| {
-                let [title, sub, body, footer] = Layout::vertical([
+                let area = f.area();
+                let base = Color::Rgb(11, 20, 35);
+                let panel = Color::Rgb(17, 30, 48);
+                let text = Color::Rgb(227, 236, 248);
+                let muted = Color::Rgb(164, 187, 212);
+                let aqua = Color::Rgb(70, 220, 202);
+                let blue = Color::Rgb(129, 180, 255);
+                let bold = |c| Style::new().fg(c).add_modifier(Modifier::BOLD);
+                let frame = |title: &str| {
+                    Block::bordered()
+                        .border_type(BorderType::Rounded)
+                        .style(Style::new().bg(panel).fg(text))
+                        .border_style(Style::new().fg(Color::Rgb(67, 93, 122)))
+                        .title(Span::styled(format!(" {title} "), bold(blue)))
+                };
+                f.render_widget(Block::default().style(Style::new().bg(base)), area);
+                let [title, body, footer] = Layout::vertical([
                     Constraint::Length(2),
-                    Constraint::Length(1),
                     Constraint::Min(2),
-                    Constraint::Length(1),
+                    Constraint::Length(2),
                 ])
-                .areas(f.area());
+                .margin(1)
+                .areas(area);
                 f.render_widget(
                     Paragraph::new(Line::from(vec![
+                        Span::styled("  HARNESS  ", bold(base).bg(aqua)),
                         Span::styled(
-                            "  HARNESS",
-                            Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                            format!("  SDD   /   {}   ", env!("CARGO_PKG_VERSION")),
+                            bold(muted),
                         ),
-                        Span::raw(format!("  SDD  /  {}", env!("CARGO_PKG_VERSION"))),
+                        Span::styled(heading, bold(text)),
                     ])),
                     title,
                 );
-                f.render_widget(Paragraph::new(format!("  {heading}")), sub);
-                let border = Block::bordered().border_style(Style::new().fg(Color::DarkGray));
-                list_area = border.inner(body);
+                let [options, info] = if area.width >= 86 {
+                    Layout::horizontal([Constraint::Percentage(42), Constraint::Min(38)])
+                        .spacing(1)
+                        .areas(body)
+                } else {
+                    Layout::vertical([
+                        Constraint::Length((body.height / 2).clamp(4, 9)),
+                        Constraint::Min(3),
+                    ])
+                    .areas(body)
+                };
+                let at = state.selected().unwrap_or(0);
+                let (about, next) = hints.get(at).copied().unwrap_or((
+                    "Abre este proyecto reciente en modo local.",
+                    "Usa Tab para ver las acciones y ? para consultar las instrucciones.",
+                ));
+                let border = frame("Elige una opción");
+                list_area = border.inner(options);
                 let list = List::new(
                     labels
                         .iter()
-                        .map(|name| format!("  {}", project::clean(name))),
+                        .map(|name| format!(" {}", project::clean(name))),
                 )
                 .block(border)
                 .highlight_symbol(" › ")
-                .highlight_style(Style::new().fg(Color::Black).bg(Color::Cyan));
-                f.render_stateful_widget(list, body, &mut state);
+                .highlight_style(bold(base).bg(aqua));
+                f.render_stateful_widget(list, options, &mut state);
+                let mut lines = vec![Line::styled(project::clean(&labels[at]), bold(aqua))];
+                if info.height >= 11 {
+                    lines.push(Line::default());
+                }
+                lines.push(Line::styled(about, Style::new().fg(text)));
+                if info.height >= 11 {
+                    lines.push(Line::default());
+                }
+                lines.push(Line::styled(
+                    "Siguiente paso",
+                    bold(Color::Rgb(243, 195, 111)),
+                ));
+                lines.push(Line::styled(next, Style::new().fg(muted)));
                 f.render_widget(
-                    Paragraph::new("  ↑ ↓  elegir    Enter / clic  abrir    Esc  salir")
-                        .style(Style::new().fg(Color::Cyan)),
+                    Paragraph::new(lines)
+                        .block(
+                            frame("Cómo funciona")
+                                .padding(ratatui::widgets::Padding::horizontal(1)),
+                        )
+                        .wrap(Wrap { trim: true }),
+                    info,
+                );
+                f.render_widget(
+                    Paragraph::new(if area.width >= 72 {
+                        "  ↑ ↓  Elegir     Intro o clic  Abrir     Esc  Volver     q  Salir"
+                    } else {
+                        " ↑↓ Elegir   Intro Abrir   Esc Volver"
+                    })
+                    .style(bold(aqua)),
                     footer,
                 );
             })?;
@@ -198,7 +299,14 @@ pub fn open(base: &Path, path: Option<PathBuf>, all: bool, power: Option<Power>)
         let saved = recent()?;
         let mut items = vec!["Abrir otra carpeta".into()];
         items.extend(saved.iter().map(|p| p.display().to_string()));
-        match choose("Abrir un proyecto instalado", &items)? {
+        match choose(
+            "Abrir un proyecto",
+            &items,
+            &[(
+                "Selecciona otra carpeta con SDD o Roblox.",
+                "Escribe la ruta y pulsa Intro.",
+            )],
+        )? {
             None => return Ok(0),
             Some(0) => vec![base.join(path_input("Ruta del proyecto")?)],
             Some(n) => vec![saved[n - 1].clone()],
@@ -235,33 +343,60 @@ pub fn open(base: &Path, path: Option<PathBuf>, all: bool, power: Option<Power>)
 }
 
 pub fn home(base: &Path, power: Option<Power>) -> Result<i32> {
-    let saved = recent()?;
-    let mut items = vec![
-        "Nuevo proyecto".into(),
-        "Abrir carpeta con harness".into(),
-        "Importar proyecto existente en SDD".into(),
-        "Todos los recientes".into(),
-    ];
-    items.extend(
-        saved
-            .iter()
-            .map(|path| format!("Reciente   {}", path.display())),
-    );
-    match choose("¿Con qué quieres trabajar?", &items)? {
-        Some(0) => new(base, None, New::default(), power),
-        Some(1) => open(base, Some(path_input("Ruta del proyecto")?), false, power),
-        Some(2) => new(
-            base,
-            None,
-            New {
-                import: true,
-                ..Default::default()
-            },
-            power,
-        ),
-        Some(3) => open(base, None, true, power),
-        Some(i) => open(base, Some(saved[i - 4].clone()), false, power),
-        None => Ok(0),
+    loop {
+        let saved = recent()?;
+        let mut items = vec![
+            "Nuevo proyecto".into(),
+            "Abrir proyecto".into(),
+            "Preparar equipo".into(),
+            "Cómo empezar".into(),
+            "Importar aplicación a SDD".into(),
+            "Todos los recientes".into(),
+        ];
+        items.extend(
+            saved
+                .iter()
+                .map(|path| format!("Reciente   {}", project::native(path).display())),
+        );
+        match choose("Inicio", &items, START)? {
+            Some(0) => return new(base, None, New::default(), power),
+            Some(1) => return open(base, Some(path_input("Ruta del proyecto")?), false, power),
+            Some(2) => {
+                let result = crate::deps::interactive(base);
+                if let Err(err) = result {
+                    eprintln!("No se pudo completar la preparación. {err:#}");
+                }
+                eprint!("Pulsa Intro para volver al inicio ");
+                io::stderr().flush()?;
+                io::stdin().read_line(&mut String::new())?;
+            }
+            Some(3) => {
+                let topics = [
+                    "1  Preparar equipo",
+                    "2  Crear o abrir",
+                    "3  Buscar una acción",
+                    "4  Trabajar y probar",
+                ]
+                .map(String::from);
+                if choose("Cómo empezar", &topics, FIRST_STEPS)?.is_none() {
+                    continue;
+                }
+            }
+            Some(4) => {
+                return new(
+                    base,
+                    None,
+                    New {
+                        import: true,
+                        ..Default::default()
+                    },
+                    power,
+                )
+            }
+            Some(5) => return open(base, None, true, power),
+            Some(i) => return open(base, Some(saved[i - START.len()].clone()), false, power),
+            None => return Ok(0),
+        }
     }
 }
 
@@ -316,7 +451,7 @@ pub fn new(base: &Path, kind: Option<Kind>, opts: New, power: Option<Power>) -> 
                 .iter()
                 .map(|(_, s)| s.to_string())
                 .collect::<Vec<_>>();
-            let Some(idx) = choose("Elige el tipo de proyecto", &labels)? else {
+            let Some(idx) = choose("Nuevo proyecto", &labels, STACK)? else {
                 return Ok(0);
             };
             options[idx].0
@@ -378,33 +513,13 @@ pub fn new(base: &Path, kind: Option<Kind>, opts: New, power: Option<Power>) -> 
         download(adapter, tmp.path())?;
         tmp.path().to_owned()
     };
-    // Keep the actual folder name. The SDD shell config requires an ASCII identifier.
-    let name = if adapter == Kind::Sdd {
-        let raw = target
-            .file_name()
-            .context("Falta el nombre de la carpeta")?
-            .to_string_lossy();
-        let slug = raw
-            .split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_' && c != '.')
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join("-");
-        let name = slug.trim_start_matches(|c: char| !c.is_ascii_alphanumeric());
-        Some(if name.is_empty() {
-            "Proyecto".to_string()
-        } else {
-            name.to_string()
-        })
-    } else {
-        None
-    };
     let status = install::run(
         base,
         Some(adapter),
         &install::Install {
             destination,
             source,
-            name,
+            name: None,
             plan: opts.plan,
             dry_run: false,
             yes: true,
@@ -418,9 +533,23 @@ pub fn new(base: &Path, kind: Option<Kind>, opts: New, power: Option<Power>) -> 
     if !opts.import {
         starter::scaffold(&p, stack)?;
     }
-    remember(&[p])?;
+    remember(std::slice::from_ref(&p))?;
     if opts.yes || !tty() {
         return Ok(0);
+    }
+    if adapter == Kind::Roblox {
+        println!("Para compilar el juego puedes instalar Rojo, Lune, StyLua, Selene y Luau LSP en su carpeta .rbx.");
+        if install::confirm(
+            "¿Ejecutar setup de este proyecto de confianza y descargar las herramientas?",
+        )? && p.run(&["setup"])? != 0
+        {
+            eprintln!(
+                "El proyecto se creó. Reintenta la instalación desde Primeros pasos en el panel."
+            );
+            eprint!("Pulsa Intro para continuar ");
+            io::stderr().flush()?;
+            io::stdin().read_line(&mut String::new())?;
+        }
     }
     open(base, Some(target.canonicalize()?), false, power)
 }

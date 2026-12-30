@@ -105,7 +105,7 @@ impl Project {
     }
 
     pub fn description(&self) -> Value {
-        json!({"adapter":self.kind.label(),"root":self.root.to_string_lossy()})
+        json!({"adapter":self.kind.label(),"root":native(&self.root).to_string_lossy()})
     }
 
     pub fn board(&self) -> Result<Vec<Value>> {

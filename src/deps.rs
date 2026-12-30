@@ -206,3 +206,14 @@ pub fn run(base: &Path, kind: Option<Kind>, opt: Options) -> Result<i32> {
     }
     Ok(0)
 }
+
+pub fn interactive(base: &Path) -> Result<i32> {
+    run(
+        base,
+        None,
+        Options {
+            install: cfg!(windows),
+            ..Default::default()
+        },
+    )
+}

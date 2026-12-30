@@ -1,17 +1,33 @@
+mod details;
+
 use super::*;
+use details::Card;
 use ratatui::{
-    layout::{Constraint, Direction, Layout},
+    layout::{Constraint, Direction, Layout, Margin},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Gauge, List, ListState, Paragraph, Wrap},
+    widgets::{Block, BorderType, List, ListState, Paragraph, Wrap},
     Frame,
 };
 
-fn panel(title: &str, color: Color) -> Block<'_> {
-    Block::bordered()
-        .title(title)
-        .border_style(Style::default().fg(color))
+const BASE: Color = Color::Rgb(11, 20, 35);
+const PANEL: Color = Color::Rgb(17, 30, 48);
+const EDGE: Color = Color::Rgb(67, 93, 122);
+const TEXT: Color = Color::Rgb(227, 236, 248);
+const MUTED: Color = Color::Rgb(164, 187, 212);
+
+fn bold(color: Color) -> Style {
+    Style::default().fg(color).add_modifier(Modifier::BOLD)
 }
+
+fn panel(title: &str, color: Color) -> Block<'static> {
+    Block::bordered()
+        .border_type(BorderType::Rounded)
+        .style(Style::default().fg(TEXT).bg(PANEL))
+        .title(Span::styled(format!(" {title} "), bold(color)))
+        .border_style(Style::default().fg(EDGE))
+}
+
 fn list(
     frame: &mut Frame,
     area: Rect,
@@ -20,44 +36,83 @@ fn list(
     index: usize,
     color: Color,
 ) -> (Rect, usize) {
-    let block = panel(heading, color);
+    let mut block = panel(heading, color);
     let inner = block.inner(area);
+    if items.len() > usize::from(inner.height) {
+        block = block.title_bottom(
+            Line::styled(
+                format!(" {} / {} ", index + 1, items.len()),
+                Style::default().fg(MUTED),
+            )
+            .right_aligned(),
+        );
+    }
     let mut state = ListState::default().with_selected((!items.is_empty()).then_some(index));
     let widget = List::new(items)
         .block(block)
-        .highlight_style(Style::default().fg(Color::Black).bg(color))
+        .highlight_style(bold(BASE).bg(color))
         .highlight_symbol("› ");
     frame.render_stateful_widget(widget, area, &mut state);
     (inner, state.offset())
+}
+
+fn status(row: &Value) -> String {
+    match row["status"].as_str() {
+        Some("done") => "✓ Hecha",
+        Some("pending" | "todo") => "○ Pendiente",
+        Some("in_progress") => "▶ En curso",
+        Some("failed") => "! Falló",
+        Some("blocked") => "! Bloqueada",
+        Some("review" | "needs_review") => "◇ Revisión",
+        Some("paused" | "stopped" | "pausa") => "Ⅱ En pausa",
+        Some("unconfirmed" | "attention" | "atención") => "! Atención",
+        Some(status) => return clean(status),
+        None => "Sin estado",
+    }
+    .into()
 }
 
 impl Desk {
     fn list_items(&self) -> (String, Vec<String>) {
         let v = self.current();
         match self.mode {
+            Mode::Categories => (
+                "Categorías".into(),
+                CATEGORIES
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| format!("{:02}  {}", i + 1, c.name()))
+                    .collect(),
+            ),
             Mode::Actions | Mode::Find => {
                 let heading = if self.mode == Mode::Find {
-                    format!(" Buscar · {}▏ ", self.search)
+                    let tail = self
+                        .search
+                        .char_indices()
+                        .rev()
+                        .nth(usize::from(self.hit.body.width / 4))
+                        .map_or(0, |(i, _)| i);
+                    format!("Buscar · {}▏", &self.search[tail..])
                 } else {
-                    " Acciones ".into()
+                    "Acciones".into()
                 };
                 (
                     heading,
                     self.matches()
                         .iter()
-                        .map(|(name, _)| name.to_string())
+                        .map(|entry| entry.name.to_string())
                         .collect(),
                 )
             }
             Mode::Inbox => (
-                " Avisos ".into(),
+                "Avisos".into(),
                 self.queue()
                     .iter()
                     .map(|(i, a)| format!("{} · {}", self.views[*i].folder, a.text))
                     .collect(),
             ),
             Mode::Sessions => (
-                " Sesiones ".into(),
+                "Sesiones".into(),
                 v.monitor
                     .sessions
                     .iter()
@@ -73,228 +128,239 @@ impl Desk {
                     .collect(),
             ),
             Mode::Help => (
-                " Ayuda ".into(),
-                vec![
-                    "n  Proyecto siguiente".into(),
-                    "i  Avisos de todos".into(),
-                    "l  En vivo / local".into(),
-                    "t  Terminales".into(),
-                    "f  Auditoría".into(),
-                    "v  Diferencias Git".into(),
-                    "h  Agentes".into(),
-                    "p  Reparto".into(),
-                    "a  Cuotas".into(),
-                    "u  Metas y consumo".into(),
-                    "y  Historial".into(),
-                    "e  Editar roles".into(),
-                    "G  Fijar metas".into(),
-                    "R  Preparar relevo".into(),
-                    "b  Encargo".into(),
-                    "r  Actualizar".into(),
-                ],
+                "Guía del panel".into(),
+                guide::TOPICS.iter().map(|t| t.name.to_owned()).collect(),
             ),
             Mode::Tasks => (
-                " Tareas ".into(),
+                format!("Tareas · {}", v.rows.len()),
                 v.rows
                     .iter()
-                    .map(|row| {
-                        format!(
-                            "{:10} {}",
-                            clean(row["status"].as_str().unwrap_or("?")),
-                            title(row)
-                        )
-                    })
+                    .map(|row| format!("{:11}  {}", status(row), title(row)))
                     .collect(),
             ),
         }
     }
-    fn detail(&self) -> (&'static str, Vec<String>) {
+
+    fn header(&mut self, frame: &mut Frame, head: Rect, bar: Rect) {
+        let [accent, blue, warn] = self.settings.colors();
         let v = self.current();
-        let mut lines = vec![];
-        let heading = match self.mode {
-            Mode::Actions | Mode::Find => {
-                if let Some((name, action)) = self.matches().get(self.choice) {
-                    lines.push(name.to_string());
-                    lines.push(String::new());
-                    match action {
-                        Action::Cli(args) => lines.push(format!("harness {}", args.join(" "))),
-                        Action::Script(args) => {
-                            lines.push(format!("Ejecutar → {}", args.join(" ")));
-                            lines.push("Usará código del proyecto.".into());
-                        }
-                        Action::Key(ch) => lines.push(format!("Atajo · {ch}")),
-                    }
-                } else {
-                    lines.push("Sin coincidencias. Prueba otro término.".into());
-                }
-                " Vista previa "
-            }
-            Mode::Inbox => {
-                if let Some((i, alert)) = self.queue().get(self.choice) {
-                    lines.push(clean(&self.views[*i].project.root.to_string_lossy()));
-                    lines.push(alert.text.clone());
-                    lines.push("Enter abre el proyecto y la tarea cuando está disponible.".into());
-                    lines.push(
-                        "x oculta este aviso hasta que se resuelva o salgas del panel.".into(),
-                    );
-                } else {
-                    lines.push("Sin avisos pendientes en los datos disponibles.".into());
-                }
-                " Intervenciones "
-            }
-            Mode::Sessions => {
-                lines.push("+ Crear  ·  Enter Conectar  ·  x Cerrar".into());
-                lines.push("Ctrl+] vuelve al panel y deja la sesión activa.".into());
-                if let Some(s) = v.monitor.sessions.get(self.choice) {
-                    lines.push(format!(
-                        "Proceso {} · {}",
-                        s["pid"],
-                        clean(s["name"].as_str().unwrap_or("?"))
-                    ));
-                    if let Some(time) = s["last_activity"].as_u64() {
-                        let elapsed = crate::journal::now().unwrap_or(time).saturating_sub(time);
-                        lines.push(format!("Actividad hace {elapsed} s"));
-                    }
-                } else {
-                    lines.push("Pulsa + para nombrar tu primera terminal.".into());
-                }
-                lines.extend(v.monitor.detail(Page::Sessions));
-                " Terminales "
-            }
-            Mode::Help => {
-                lines=vec![
-                    "Ctrl+K busca y Tab abre acciones.".into(),
-                    "↑↓ o j/k seleccionan. Enter abre. Usa Re/Av Pág o la rueda para leer.".into(),
-                    "El modo local lee el tablero. Pulsa l solo si confías en el proyecto y sus scripts.".into(),
-                    "Ordena con o y muestra u oculta la barra con z. ! requiere atención, ▶ actividad, ~ sin cambios, ✓ entrega reciente.".into(),
-                    "Cambia de tema con m. Arrastra la división o usa [ y ] para ajustar el panel.".into(),
-                    "e admite spec, implement, test, review o design más codex, claude, opencode, antigravity, kilo (SDD) o auto.".into(),
-                    "Pulsa Esc para volver y q para salir.".into(),
-                ];
-                " Primeros pasos "
-            }
-            Mode::Tasks => {
-                if let Some(page) = v.monitor.page {
-                    lines.extend(v.monitor.detail(page));
-                    if matches!(page, Page::Agents | Page::Accounts) {
-                        lines.extend(v.info.clone());
-                    }
-                    return (page.title(), lines);
-                }
-                if let Some(e) = &v.board_error {
-                    lines.push(format!("Aviso · {e}"));
-                }
-                if let Some(row) = v.rows.get(v.index) {
-                    if let Some(id) = row["external_id"].as_str() {
-                        lines.push(clean(id));
-                    }
-                    lines.push(title(row));
-                    if let Some(s) = row["description"].as_str() {
-                        lines.push(clean(s));
-                    }
-                    if row["depends_on"].as_array().is_some_and(|v| !v.is_empty()) {
-                        lines.push(format!("Depende de {}", row["depends_on"]));
-                    }
-                } else if v.board_error.is_none() {
-                    lines.push("Todavía no hay tareas. Abre las acciones con Tab.".into());
-                }
-                lines.push(String::new());
-                if v.live {
-                    lines.extend(v.info.clone());
-                } else {
-                    lines.push("Pulsa l para consultar agentes y recursos solo si confías en los scripts de este proyecto.".into());
-                }
-                " Detalle "
-            }
-        };
-        (heading, lines)
-    }
-    fn footer(&self) -> String {
-        if let Some(req) = &self.confirm {
-            return format!(
-                " s confirmar · Esc cancelar\n {}\n {}",
-                req.label(),
-                self.current().folder
-            );
-        }
-        if let Some(input) = self.input {
-            return format!(
-                " {}\n {}▏\n {}",
-                input.help(),
-                self.search,
-                if self.notice.is_empty() {
-                    "Enter revisar · Esc cancelar"
-                } else {
-                    &self.notice
-                }
-            );
-        }
-        let hints = match self.mode {
-            Mode::Find => " Escribe para filtrar · ↑↓ elegir · Enter abrir",
-            Mode::Inbox => " Enter revisar · x ocultar · r actualizar todos",
-            Mode::Sessions => " + crear · Enter conectar · x cerrar · r actualizar",
-            _ => " Tab acciones · ↑↓ elegir · Enter abrir · n proyecto",
-        };
-        let status = if !self.notice.is_empty() {
-            self.notice.as_str()
-        } else if self.current().live {
-            "l local · h agentes · f auditoría · v Git · u uso"
+        let alerts: usize = self.views.iter().map(|v| v.alerts.len()).sum();
+        let total = v.rows.len();
+        let progress = if head.width >= 80 {
+            format!("{} / {total} hechas  ", v.done)
         } else {
-            "l en vivo · r leer · b encargo · Re/Av Pág detalle"
+            format!("{} / {total} ", v.done)
         };
-        let global = if self.mode == Mode::Find {
-            "Esc cancelar búsqueda"
-        } else {
-            "Ctrl+K buscar · i avisos · t terminales · ? ayuda · q salir"
+        let [name, stats] = Layout::horizontal([
+            Constraint::Min(35),
+            Constraint::Length(progress.len() as u16),
+        ])
+        .areas(head);
+        frame.render_widget(
+            Line::from(vec![
+                Span::styled(" HARNESS ", bold(BASE).bg(accent)),
+                Span::styled(
+                    if v.live {
+                        " ● EN VIVO  "
+                    } else {
+                        " ○ LOCAL  "
+                    },
+                    bold(if v.live { warn } else { MUTED }),
+                ),
+                Span::styled(
+                    format!("{}  /  ", v.project.kind.label().to_uppercase()),
+                    bold(blue),
+                ),
+                Span::styled(v.folder.as_str(), bold(TEXT)),
+            ]),
+            name,
+        );
+        frame.render_widget(Line::styled(progress, bold(accent)).right_aligned(), stats);
+
+        let active = match self.mode {
+            Mode::Actions | Mode::Find => Mode::Categories,
+            mode => mode,
         };
-        format!("{hints}\n {status}\n {global}")
+        let labels = [
+            (Mode::Tasks, "Tareas".into()),
+            (Mode::Categories, "Acciones".into()),
+            (Mode::Inbox, format!("Avisos {alerts}")),
+            (Mode::Sessions, "Terminales".into()),
+            (Mode::Help, "Ayuda".into()),
+        ];
+        let mut x = bar.x;
+        for (mode, label) in labels {
+            let width = (label.len() as u16 + 2).min(bar.right().saturating_sub(x));
+            let area = Rect::new(x, bar.y, width, 1);
+            let style = if mode == active {
+                bold(BASE).bg(blue)
+            } else if mode == Mode::Inbox && alerts > 0 {
+                bold(warn)
+            } else {
+                bold(MUTED)
+            };
+            frame.render_widget(Line::styled(format!(" {label} "), style), area);
+            self.hit.tabs.push((area, mode));
+            x += width + u16::from(bar.width >= 64);
+        }
+        if bar.width >= 75 && self.confirm.is_none() && self.input.is_none() {
+            let search = Rect::new(bar.right() - 16, bar.y, 16, 1);
+            frame.render_widget(Line::styled("Ctrl+K  Buscar  ", bold(accent)), search);
+            self.hit.tabs.push((search, Mode::Find));
+        }
     }
+
+    fn footer(&self, frame: &mut Frame, area: Rect) {
+        let [accent, blue, warn] = self.settings.colors();
+        let primary: &[(&str, &str)] = if self.confirm.is_some() {
+            &[("s", "confirmar"), ("Esc", "cancelar")]
+        } else if self.input.is_some() {
+            &[("Intro", "revisar"), ("Esc", "cancelar")]
+        } else {
+            match self.mode {
+                Mode::Tasks if self.current().monitor.page.is_some() => {
+                    &[("Esc", "volver"), ("r", "actualizar"), ("Tab", "acciones")]
+                }
+                Mode::Tasks if self.current().rows.is_empty() => {
+                    &[("Tab", "acciones"), ("r", "actualizar"), ("i", "avisos")]
+                }
+                Mode::Tasks => &[
+                    ("Tab", "acciones"),
+                    ("↑↓", "tarea"),
+                    ("b", "encargo"),
+                    ("i", "avisos"),
+                    ("r", "actualizar"),
+                ],
+                Mode::Categories => &[
+                    ("↑↓", "elegir"),
+                    ("Intro", "ver acciones"),
+                    ("Esc", "volver"),
+                ],
+                Mode::Actions => &[("↑↓", "elegir"), ("Intro", "abrir"), ("Esc", "categorías")],
+                Mode::Find => &[
+                    ("Escribe", "para filtrar"),
+                    ("↑↓", "elegir"),
+                    ("Intro", "abrir"),
+                ],
+                Mode::Inbox => &[
+                    ("Intro", "revisar"),
+                    ("x", "ocultar"),
+                    ("r", "actualizar"),
+                    ("Esc", "volver"),
+                ],
+                Mode::Sessions => &[
+                    ("+", "crear"),
+                    ("Intro", "conectar"),
+                    ("x", "cerrar"),
+                    ("Esc", "volver"),
+                ],
+                Mode::Help => &[("↑↓", "tema"), ("Intro", "ver acciones"), ("Esc", "volver")],
+            }
+        };
+        let mut secondary = if self.confirm.is_some() {
+            vec![("Confirma", "solo si reconoces esta acción.")]
+        } else if self.input.is_some() {
+            vec![("Escribe", "los datos y revisa el resultado.")]
+        } else if self.mode == Mode::Find {
+            vec![("Esc", "salir de la búsqueda")]
+        } else {
+            let mut nav = vec![("?", "ayuda"), ("q", "salir")];
+            if area.width < 75 {
+                nav.insert(0, ("Ctrl+K", "buscar"));
+            }
+            if self.views.len() > 1 {
+                nav.push(("n", "proyecto"));
+            }
+            nav
+        };
+        if self.limit > 0 {
+            secondary.insert(0, ("Re/Av Pág", "leer"));
+        } else if self.mode == Mode::Tasks && self.confirm.is_none() && self.input.is_none() {
+            secondary.push((
+                "l",
+                if self.current().live {
+                    "modo local"
+                } else {
+                    "datos en vivo"
+                },
+            ));
+        }
+        let shortcuts = |items: &[(&str, &str)], color| {
+            let mut line = Line::raw(" ");
+            for &(key, label) in items {
+                let keys = Span::styled(key.to_owned(), bold(color));
+                let text = Span::styled(format!(" {label}  "), Style::default().fg(TEXT));
+                if line.width() + keys.width() + text.width() > usize::from(area.width) + 2 {
+                    break;
+                }
+                line.push_span(keys);
+                line.push_span(text);
+            }
+            line
+        };
+        let last = if self.notice.is_empty() || self.confirm.is_some() {
+            shortcuts(&secondary, blue)
+        } else {
+            Line::styled(format!(" {}", self.notice), bold(warn))
+        };
+        frame.render_widget(Paragraph::new(vec![shortcuts(primary, accent), last]), area);
+    }
+
+    fn card(&mut self, frame: &mut Frame, area: Rect, card: Card) {
+        let [accent, blue, warn] = self.settings.colors();
+        let mut block = panel(
+            &card.heading,
+            if self.confirm.is_some() { warn } else { accent },
+        );
+        let inner = block.inner(area).inner(Margin::new(1, 0));
+        let content = Paragraph::new(card.lines).wrap(Wrap { trim: false });
+        let lines = content.line_count(inner.width);
+        self.limit = lines
+            .saturating_sub(usize::from(inner.height))
+            .min(usize::from(u16::MAX)) as u16;
+        self.scroll = self.scroll.min(self.limit);
+        if self.limit > 0 {
+            let progress = format!(
+                " {}–{} / {lines} ",
+                1 + usize::from(self.scroll),
+                usize::from(self.scroll) + usize::from(inner.height)
+            );
+            block = block.title_bottom(Line::styled(progress, bold(blue)).right_aligned());
+        }
+        frame.render_widget(block, area);
+        frame.render_widget(content.scroll((self.scroll, 0)), inner);
+        self.hit.detail = area;
+    }
+
     pub(super) fn draw(&mut self, frame: &mut Frame) {
         let area = frame.area();
         self.hit = HitAreas::default();
+        frame.render_widget(
+            Block::default().style(Style::default().bg(BASE).fg(TEXT)),
+            area,
+        );
         if area.width < 54 || area.height < 13 {
             frame.render_widget(Paragraph::new("Amplía a 54×13 · q salir"), area);
             return;
         }
-        let [accent, blue, warn] = self.settings.colors();
+        let [_, blue, warn] = self.settings.colors();
         let [head, bar, body, foot] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Min(6),
-            Constraint::Length(3),
+            Constraint::Length(2),
         ])
         .areas(area);
-        let v = self.current();
-        let alerts: usize = self.views.iter().map(|v| v.alerts.len()).sum();
-        let total = v.rows.len();
-        frame.render_widget(
-            Line::from(vec![
-                Span::styled(
-                    " HARNESS ",
-                    Style::default()
-                        .fg(Color::Black)
-                        .bg(accent)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                Span::styled(
-                    if v.live { " ● EN VIVO" } else { " ○ LOCAL" },
-                    Style::default().fg(warn),
-                ),
-                Span::styled(format!("   {alerts} avisos   "), Style::default().fg(warn)),
-                Span::styled(
-                    format!("{} / {}", v.project.kind.label(), v.folder),
-                    Style::default().fg(blue),
-                ),
-            ]),
-            head,
-        );
-        frame.render_widget(
-            Gauge::default()
-                .gauge_style(Style::default().fg(accent).bg(Color::DarkGray))
-                .ratio(v.done as f64 / total.max(1) as f64)
-                .label(format!("{} / {total} completadas", v.done)),
-            bar,
-        );
+        self.header(frame, head, bar);
+        if self.confirm.is_some() || self.input.is_some() {
+            let dialog = body.inner(Margin::new(
+                body.width.saturating_sub(78) / 2,
+                body.height.saturating_sub(22) / 2,
+            ));
+            self.card(frame, dialog, self.dialog());
+            self.footer(frame, foot);
+            return;
+        }
         let body = if self.settings.sidebar && self.views.len() > 1 && body.width >= 98 {
             let [side, rest] = Layout::horizontal([
                 Constraint::Length((body.width / 5).min(30)),
@@ -302,9 +368,9 @@ impl Desk {
             ])
             .areas(body);
             let heading = if self.settings.alphabetical {
-                " Proyectos A-Z "
+                "Proyectos A-Z"
             } else {
-                " Prioridad "
+                "Prioridad"
             };
             let rows = self
                 .order
@@ -339,19 +405,23 @@ impl Desk {
                 Constraint::Percentage(100 - split),
             ])
             .areas(body);
-        self.hit.detail = right;
         let (heading, items) = self.list_items();
+        let empty = items.is_empty();
         (self.hit.list, self.hit.list_start) =
             list(frame, left, &heading, items, self.selection(), blue);
-        let (heading, lines) = self.detail();
-        let text = Paragraph::new(lines.join("\n"))
-            .block(panel(heading, accent))
-            .scroll((self.scroll, 0))
-            .wrap(Wrap { trim: false });
-        frame.render_widget(text, right);
-        frame.render_widget(
-            Paragraph::new(self.footer()).style(Style::default().fg(warn)),
-            foot,
-        );
+        if empty {
+            let hint = match self.mode {
+                Mode::Tasks => "Tab  Explorar acciones",
+                Mode::Inbox => "Sin avisos",
+                Mode::Sessions => "+  Nueva terminal",
+                _ => "Sin resultados",
+            };
+            frame.render_widget(
+                Line::styled(format!(" {hint}"), Style::default().fg(MUTED)),
+                self.hit.list,
+            );
+        }
+        self.card(frame, right, self.detail());
+        self.footer(frame, foot);
     }
 }

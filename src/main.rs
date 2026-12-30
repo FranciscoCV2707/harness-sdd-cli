@@ -57,6 +57,13 @@ struct Cli {
 enum Action {
     /// Verificar el equipo o preparar Git, Bash y Python en Windows
     Deps(deps::Options),
+    /// Explorar categorías y buscar instrucciones, por ejemplo "guia pruebas"
+    #[command(name = "guia", visible_alias = "guide")]
+    Guide {
+        /// Nombre, categoría o palabras de la acción. Usa --kind roblox fuera de un proyecto
+        #[arg(num_args=0..,allow_hyphen_values=true)]
+        query: Vec<String>,
+    },
     /// Elegir entre proyectos recientes, nuevo proyecto e importación
     Home,
     /// Crear un proyecto desde plantillas verificadas o un clon propio
@@ -257,6 +264,13 @@ fn app(cli: Cli) -> Result<i32> {
         return overview::fleet(&cli.project);
     }
     match cli.command {
+        Some(Action::Guide { query }) => {
+            let kind = cli
+                .kind
+                .or_else(|| Project::find(&cli.project, None).ok().map(|p| p.kind))
+                .unwrap_or(Kind::Sdd);
+            return menu::guide(kind, &query.join(" "));
+        }
         Some(Action::Deps(opts)) => return deps::run(&cli.project, cli.kind, opts),
         Some(Action::Home) => return home::home(&cli.project, cli.power),
         Some(Action::New(opts)) => return home::new(&cli.project, cli.kind, opts, cli.power),
@@ -323,6 +337,7 @@ fn app(cli: Cli) -> Result<i32> {
             return p.run(&["status"]);
         }
         Action::Home
+        | Action::Guide { .. }
         | Action::Deps(_)
         | Action::New(_)
         | Action::Open { .. }

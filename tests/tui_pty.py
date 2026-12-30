@@ -47,7 +47,7 @@ def main():
                 if ready:
                     output += os.read(master, 16384)
                     if part in output:
-                        return
+                        return output
             raise AssertionError((part, output[-500:]))
 
         done = False
@@ -58,19 +58,33 @@ def main():
             os.write(master, b"n")
             expect(b"faro")
             os.write(master, b"\t")
-            expect(b"Acciones")
+            expect(b"Explorar categor")
+            os.write(master, b"\r")
+            expect(b"usarla")
             os.write(master, b"\x1b[B")
+            expect(b"deps")
             os.write(master, b"\r")
             expect(b"onfirm")
             os.write(master, b"n")
-            time.sleep(0.15)
+            expect(b"cancelada")
+            assert not (root / "reads").exists()
+            # Run the read-only prerequisite check, then resume the same menu.
+            os.write(master, b"\r")
+            expect(b"onfirm")
+            os.write(master, b"s")
+            report = expect(b"Pulsa Intro para volver")
+            assert b"Python" in report and b"Git" in report
+            os.write(master, b"\r")
+            expect(b"deps")
             assert not (root / "reads").exists()
             # Ctrl+K is a filter, never a shell.
             os.write(master, b"\x0b")
-            expect(b"filtrar")
+            expect(b"Escribe")
             os.write(master, b"roles\r")
             expect(b"onfirm")
             os.write(master, b"n")
+            os.write(master, b"\x1b")
+            expect(b"Acciones")
             os.write(master, b"m]o")
             expect(b"A-Z")
             # Click the second item in the alphabetical project list, then return.
@@ -79,6 +93,9 @@ def main():
             os.write(master, b"n")
             expect(b"faro")
             os.write(master, b"l")
+            expect(b"confirmar")
+            assert not (root / "reads").exists()
+            os.write(master, b"s")
             expect(b"REVISION-PENDIENTE")
             os.write(master, b"i")
             expect(b"REVISION-PENDIENTE")

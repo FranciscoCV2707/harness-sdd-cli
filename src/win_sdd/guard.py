@@ -1,4 +1,4 @@
-"""Admisión de check en Windows. La reserva dura toda la orden de Bash.
+"""Admisión de pasos de validación en Windows. La reserva dura toda la orden de Bash.
 
 En POSIX el shell retiene flock en los descriptores 8 y 9. MSYS no puede
 pasarlos a Python Win32 como descriptores POSIX. El proceso que espera a
@@ -79,7 +79,7 @@ def pressure():
         return f"Se necesitan {minimum} MiB de RAM libre"
     growth = number("GROWTH_MIB", 1024 if profile == "auto" else 0)
     disk = number("DISK_MIB", 2048) + growth
-    paths = [os.getcwd(), os.getenv("TMPDIR"), os.getenv("HARNESS_RUN_DIR")]
+    paths = [os.getcwd(), os.environ["HARNESS_CLI_TEMP"], os.getenv("HARNESS_RUN_DIR")]
     for name in ("TEAM_CACHE_DIRS", "HARNESS_GUARD_CACHES"):
         paths.extend(os.getenv(name, "").splitlines())
     if os.getenv("HARNESS_SCCACHE") == "1":

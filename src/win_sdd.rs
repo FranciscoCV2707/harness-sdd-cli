@@ -76,6 +76,7 @@ pub fn shell() -> Command {
     cmd.args(["--noprofile", "--norc", "-c", &launch, "harness"])
         .env_remove("MSYS2_ARG_CONV_EXCL")
         .env_remove("MSYS_NO_PATHCONV")
+        .env_remove("MSYS2_ENV_CONV_EXCL")
         .env("HARNESS_CLI_PYTHON", python().unwrap_or_default())
         .env("HARNESS_JSON_RUNTIME", "python3")
         .env("LC_ALL", "C.UTF-8");

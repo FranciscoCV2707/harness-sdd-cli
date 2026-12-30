@@ -14,7 +14,8 @@ TMPDIR="$(cygpath -u "${TEMP:-${TMP:-/tmp}}")"
 export TMPDIR
 unset HARNESS_CLI_LEASE
 HARNESS_CLI_HOME="$(cygpath -w "$HOME")"
-export HARNESS_CLI_HOME
+HARNESS_CLI_TEMP="$(cygpath -w "$TMPDIR")"
+export HARNESS_CLI_HOME HARNESS_CLI_TEMP
 bridge="$(mktemp -d "$TMPDIR/harness-win.XXXXXXXX")"
 trap 'rm -rf -- "$bridge"' EXIT
 cat >"$bridge/guard.py" <<'WINDOWS_GUARD'
@@ -50,7 +51,9 @@ esac
 PYLAUNCH
 chmod +x "$bridge/python3"
 export PATH="$bridge:$PATH"
-if [[ $1 == scripts/harness && ${2:-} == check ]]; then
+# publish runs check --fresh --brief after confirmation. setup may run
+# build and test commands via "harness run". Keep the lock across these too.
+if [[ $1 == scripts/harness && ${2:-} =~ ^(check|publish|setup)$ ]]; then
     "$HARNESS_CLI_PYTHON" -I -X utf8 "$bridge/guard.py" guard "$(cygpath -w /usr/bin/bash.exe)" --noprofile --norc "$@"
 else
     bash --noprofile --norc "$@"
