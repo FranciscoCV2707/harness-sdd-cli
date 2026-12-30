@@ -28,6 +28,32 @@ pub fn fetch(p: &Project) -> Result<Value> {
     if p.kind == Kind::Sdd {
         ensure!(v["schema"] == 1, "Versión de panel SDD desconocida");
     }
+    #[cfg(target_os = "macos")]
+    let v = if p.kind == Kind::Roblox {
+        let mut reading = v;
+        let r = &mut reading["resources"];
+        // The Roblox panel reports only the load average on Darwin. Use the
+        // same per-core estimate and reclaimable memory as the SDD adapter.
+        if let Some((load, cores)) = r["load_1m"].as_f64().zip(r["cores"].as_u64()) {
+            if cores > 0 && load >= 0.0 {
+                r["cpu_pct"] = serde_json::json!((100.0 * load / cores as f64).min(100.));
+                r["cpu_estimate"] = Value::Bool(true);
+            }
+        }
+        if let Ok(out) = crate::project::local(&mut std::process::Command::new("/usr/bin/vm_stat"))
+            .env("LC_ALL", "C")
+            .output()
+        {
+            if out.status.success() {
+                if let Some(mib) = darwin_memory(&String::from_utf8_lossy(&out.stdout)) {
+                    r["available_mib"] = serde_json::json!(mib);
+                }
+            }
+        }
+        reading
+    } else {
+        v
+    };
     #[cfg(windows)]
     if p.kind == Kind::Sdd {
         let mut v = v;
@@ -50,6 +76,42 @@ pub fn fetch(p: &Project) -> Result<Value> {
         return Ok(v);
     }
     Ok(v)
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn darwin_memory(text: &str) -> Option<u64> {
+    let bytes = text
+        .lines()
+        .next()?
+        .split_once("page size of ")?
+        .1
+        .split_whitespace()
+        .next()?
+        .parse::<u64>()
+        .ok()?;
+    if !matches!(bytes, 4096 | 16384 | 65536) {
+        return None;
+    }
+    let pages = |field: &str| {
+        text.lines()
+            .find_map(|line| line.strip_prefix(field))?
+            .trim()
+            .trim_end_matches('.')
+            .parse::<u64>()
+            .ok()
+    };
+    pages("Pages free:")?
+        .checked_add(pages("Pages inactive:")?)?
+        .checked_mul(bytes)
+        .map(|n| n / (1024 * 1024))
+}
+
+#[test]
+fn apple_silicon_and_intel_ram() {
+    for (size, expected) in [(4096, 4096), (16384, 16384)] {
+        assert_eq!(darwin_memory(&format!("Mach Virtual Memory Statistics: (page size of {size} bytes)\nPages free: 1000000.\nPages inactive: 48576.\nPages active: 872.")),Some(expected));
+    }
+    assert_eq!(darwin_memory("unavailable"), None);
 }
 
 #[cfg(windows)]

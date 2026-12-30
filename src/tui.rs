@@ -230,13 +230,13 @@ impl Desk {
         let key = match req {
             Request::Live(_) => 'l',
             Request::Cli(args) => match args[0].as_str() {
-                "start" => {
+                "start" | "auto" => {
                     return self
                         .current()
                         .commands
                         .iter()
                         .copied()
-                        .find(|e| matches!(e.action, Action::Cli(&["start"])))
+                        .find(|e| matches!(e.action, Action::Cli([a]) if *a == args[0]))
                 }
                 "brief" => 'b',
                 "handoff" => 'R',
@@ -458,6 +458,10 @@ impl Desk {
             '+' if self.mode == Mode::Sessions => self.form(Input::Shell),
             'G' => self.form(Input::Goal),
             'e' => self.form(Input::Role),
+            'A' => {
+                self.scroll = 0;
+                self.confirm = Some(Request::Cli(owned(&["auto"])));
+            }
             'P' => {
                 self.scroll = 0;
                 self.confirm = Some(Request::Cli(owned(&["start"])));
@@ -725,6 +729,11 @@ fn invoke(
             Request::Cli(args) => {
                 let mut command = Command::new(std::env::current_exe()?);
                 project::local(&mut command).arg("-C").arg(&p.root);
+                if matches!(args[0].as_str(), "auto" | "start") {
+                    if let Some(key) = std::env::var_os("HARNESS_GO_USAGE_KEY") {
+                        command.env("HARNESS_GO_USAGE_KEY", key);
+                    }
+                }
                 if !matches!(args[0].as_str(), "open" | "new") {
                     command.args(["--kind", p.kind.label()]);
                     if let Some(power) = p.power {

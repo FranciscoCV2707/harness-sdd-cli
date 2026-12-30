@@ -7,14 +7,14 @@ use std::{
     process::Command,
 };
 
-const DOCUMENTS: [&str; 4] = [
+pub(super) const DOCUMENTS: [&str; 4] = [
     "requirements.md",
     "design.md",
     "tasks.md",
     "traceability.md",
 ];
 
-fn local(path: &Path, dir: bool) -> Result<()> {
+pub(super) fn local(path: &Path, dir: bool) -> Result<()> {
     let m = fs::symlink_metadata(path)?;
     ensure!(
         if dir { m.is_dir() } else { m.is_file() },
@@ -31,7 +31,7 @@ fn local(path: &Path, dir: bool) -> Result<()> {
     Ok(())
 }
 
-fn documents(p: &Project, slug: &str) -> Result<Vec<String>> {
+pub(super) fn documents(p: &Project, slug: &str) -> Result<Vec<String>> {
     let base = p.root.join("specs");
     let folder = base.join(slug);
     local(&base, true)?;
@@ -71,11 +71,11 @@ fn header<'a>(text: &'a str, name: &str) -> Option<&'a str> {
     None
 }
 
-fn status(text: &str) -> Option<&str> {
+pub(super) fn status(text: &str) -> Option<&str> {
     header(text, "status:")
 }
 
-fn signed(text: &str) -> bool {
+pub(super) fn signed(text: &str) -> bool {
     text.lines()
         .filter(|line| {
             let Some(mark) = line
@@ -129,7 +129,7 @@ const DECISIONS: [(&str, &str, &[&str]); 3] = [
     ("visual-direction", "Revisa la interfaz. Si el proyecto no tiene interfaz, registra not-applicable y explica por qué.", &["approved", "skipped", "not-applicable"]),
 ];
 
-fn decisions(p: &Project, interactive: bool) -> Result<Vec<Vec<u8>>> {
+pub(super) fn decisions(p: &Project, interactive: bool) -> Result<Vec<Vec<u8>>> {
     let docs = p.root.join("docs");
     local(&docs, true)?;
     let mut result = Vec::new();
@@ -168,11 +168,25 @@ fn decisions(p: &Project, interactive: bool) -> Result<Vec<Vec<u8>>> {
     Ok(result)
 }
 
-fn validate(p: &Project, slug: &str) -> Result<()> {
+pub(super) fn validate(p: &Project, slug: &str) -> Result<()> {
+    native_gate(p, slug, "spec_ready")
+}
+
+// "batch" validates specifications before any implementation is scheduled.
+// The regular gate, including dependency checks, runs again before dispatch.
+pub(super) fn native_gate(p: &Project, slug: &str, stage: &str) -> Result<()> {
     let mut command = match p.kind {
         Kind::Sdd => {
             let mut bash = project::shell();
-            bash.args(["scripts/validate-feature-gates", slug, "spec_ready"]);
+            bash.args([
+                "scripts/validate-feature-gates",
+                slug,
+                if stage == "batch" {
+                    "spec_ready"
+                } else {
+                    stage
+                },
+            ]);
             bash
         }
         Kind::Roblox => {
@@ -194,9 +208,17 @@ row = next(r for r in board if r['name']==sys.argv[1])
 if row['status'] not in ('pending', 'spec_ready'):
     raise ValueError('La tarea ya no se puede habilitar')
 row['status'] = 'spec_ready'
-gameplan.require(root, row)
+if sys.argv[2] == "batch":
+    gameplan.require(root)
+    quality.validate_approval(root / "specs" / sys.argv[1] / "requirements.md")
+else:
+    gameplan.require(root, row)
+if sys.argv[2] == "done":
+    row["status"] = "done"
+    gameplan.verify_done(root, board, quality.plan())
 quality.verify_graph(board)"#,
                 slug,
+                stage,
             ]);
             python
         }
@@ -211,7 +233,7 @@ quality.verify_graph(board)"#,
     Ok(())
 }
 
-fn ask(message: &str) -> Result<String> {
+pub(super) fn ask(message: &str) -> Result<String> {
     print!("{message} ");
     io::stdout().flush()?;
     let mut line = String::new();
@@ -234,7 +256,7 @@ fn editor(path: &Path) -> Result<()> {
     Ok(())
 }
 
-struct GameLock(PathBuf);
+pub(super) struct GameLock(PathBuf);
 impl Drop for GameLock {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.0);
@@ -244,28 +266,53 @@ impl Drop for GameLock {
 // Keep all other bytes untouched, even for custom numeric fields
 // outside the precision of serde_json::Number.
 fn enable(original: &[u8], slug: &str) -> Result<Vec<u8>> {
+    transition_rows(original, &BTreeSet::from([slug]), "pending", "spec_ready")
+}
+
+pub(super) fn transition_rows(
+    original: &[u8],
+    slugs: &BTreeSet<&str>,
+    from: &str,
+    to: &str,
+) -> Result<Vec<u8>> {
     use serde_json::value::RawValue;
     use std::collections::BTreeMap;
     let mut data = read::parse(original, BOARD)?;
     let rows = data.as_array_mut().context("Revisa el tablero")?;
     read::board(rows)?;
-    let idx = rows
-        .iter()
-        .position(|r| r["name"] == slug && r["status"] == "pending")
-        .context("La tarea ya no está pendiente")?;
-    rows[idx]["status"] = json!("spec_ready");
     let raw: Vec<BTreeMap<String, &RawValue>> =
         serde_json::from_slice(original.strip_prefix(b"\xef\xbb\xbf").unwrap_or(original))?;
-    let status = raw[idx]["status"].get();
-    let start = status.as_ptr() as usize - original.as_ptr() as usize;
-    let mut updated = original[..start].to_vec();
-    updated.extend_from_slice(br#""spec_ready""#);
-    updated.extend_from_slice(&original[start + status.len()..]);
+    let mut updated = original.to_vec();
+    let mut changed = 0;
+    for (row, value) in rows.iter_mut().zip(raw).rev() {
+        let name = row["name"].as_str().context("Tarea sin nombre")?;
+        if !slugs.contains(name) {
+            continue;
+        }
+        ensure!(row["status"] == from, "Cambió el estado de {name}");
+        row["status"] = json!(to);
+        let status = value["status"].get();
+        let start = status.as_ptr() as usize - original.as_ptr() as usize;
+        updated.splice(start..start + status.len(), serde_json::to_vec(to)?);
+        changed += 1;
+    }
+    ensure!(changed == slugs.len(), "Falta una de las tareas revisadas");
     ensure!(
         read::parse(&updated, BOARD)? == data,
         "No se pudo preparar la transición de la tarea"
     );
     Ok(updated)
+}
+
+pub(super) fn game_lock(p: &Project) -> Result<Option<GameLock>> {
+    Ok(if p.kind == Kind::Roblox {
+        let path = p.root.join(".task-write.lock");
+        fs::File::create_new(&path)
+            .context("Otra operación está actualizando el juego. Espera y vuelve a revisar")?;
+        Some(GameLock(path))
+    } else {
+        None
+    })
 }
 
 fn transition(
@@ -275,20 +322,13 @@ fn transition(
     docs: &[String],
     before: &[Vec<u8>],
 ) -> Result<()> {
-    let _lock = if p.kind == Kind::Roblox {
-        let path = p.root.join(".task-write.lock");
-        fs::File::create_new(&path)
-            .context("Otra operación está actualizando el juego. Espera y vuelve a revisar")?;
-        Some(GameLock(path))
-    } else {
-        None
-    };
+    let _lock = game_lock(p)?;
     let updated = enable(original, slug)?;
     validate(p, slug)?;
     save_board(p, original, &updated, || unchanged(p, slug, docs, before))
 }
 
-fn requirements(text: &str) -> Result<()> {
+pub(super) fn requirements(text: &str) -> Result<()> {
     ensure!(
         status(text) == Some("approved") && signed(text),
         "Revisa el encabezado y la casilla con fecha en requirements.md"
@@ -304,7 +344,7 @@ fn requirements(text: &str) -> Result<()> {
     Ok(())
 }
 
-fn blocked(task: &Value, rows: &[Value]) -> bool {
+pub(super) fn blocked(task: &Value, rows: &[Value]) -> bool {
     task["depends_on"]
         .as_array()
         .into_iter()

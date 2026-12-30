@@ -11,6 +11,7 @@ pub(super) const TOPICS: &[Topic] = &[
         steps: &[
             "Pulsa P y confirma con s. Elige Planear con IA o Practicar sin IA.",
             "Cuenta tu idea. Pide «Guarda el plan» y sal de la IA. Revisa el plan antes de aplicarlo.",
+            "Para varias IA pulsa A. Configura tus cuentas, guarda la base, prepara borradores y aprueba el lote.",
             "En Trabajar en una tarea define sus requisitos. Usa Revisar especificación y después vuelve a la tarea para programar.",
             "Elige Verificar resultado para probar. Tab abre las categorías, Esc vuelve y q sale.",
         ],

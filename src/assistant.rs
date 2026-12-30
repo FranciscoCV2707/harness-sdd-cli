@@ -376,16 +376,21 @@ pub fn begin(p: &Project, pick: Pick, stack: &str) -> Result<i32> {
     if let Err(e) = reviewed {
         println!("El tablero queda disponible para revisar. {e:#}");
     }
-    if a.is_some()
-        && roadmap::ready(p)
-        && (p.kind == Kind::Sdd || roadmap::approved(p))
-        && install::confirm("¿Quieres abrir ahora la primera tarea con la misma IA?")?
-    {
-        if let Err(err) = work(p, a) {
-            println!("{err:#}");
+    if a.is_some() && roadmap::ready(p) && (p.kind == Kind::Sdd || roadmap::approved(p)) {
+        let choice=input("¿Quieres abrir ahora la primera tarea con la misma IA? [s] una IA · [a] repartir entre mis IA · [Intro] más tarde")?;
+        if choice.eq_ignore_ascii_case("a") {
+            return crate::auto::hub(p);
+        }
+        if matches!(
+            choice.to_ascii_lowercase().as_str(),
+            "s" | "sí" | "si" | "y" | "yes"
+        ) {
+            if let Err(err) = work(p, a) {
+                println!("{err:#}");
+            }
         }
     }
-    println!("Para continuar más tarde, abre esta carpeta y pulsa P en el tablero.");
+    println!("Para continuar más tarde, abre esta carpeta. Pulsa A para repartir entre tus IA o P para trabajar en una tarea.");
     pause()?;
     Ok(0)
 }
@@ -407,6 +412,7 @@ pub fn resume(p: &Project, selected: Option<Agent>) -> Result<i32> {
             ("Preparar herramientas","Detecta el lenguaje y muestra qué compiladores faltan.","En Windows, confirma solo las descargas que necesites."),
             ("Elegir otra IA","Comprueba tu acceso oficial o inicia sesión con otra cuenta.","No se transfieren conversaciones entre clientes. El plan mantiene el contexto."),
             ("Practicar sin IA","Crea un ejemplo de plan editable en un proyecto nuevo.","Puedes revisar el ejemplo sin aplicar tareas al tablero."),
+            ("Repartir entre mis IA","Configura las cuotas y prepara las especificaciones en paralelo.","Revisa el lote completo una vez. Sigue los cambios y las pruebas desde el panel A."),
             ("Volver al tablero","Revisa las tareas y abre las acciones con Tab.","Pulsa P para volver a este asistente."),
         ];
         let next = if review_needed {
@@ -469,7 +475,7 @@ pub fn resume(p: &Project, selected: Option<Agent>) -> Result<i32> {
             i if i <= next => i - 1,
             i => i,
         };
-        if action == 8 {
+        if action == 9 {
             return Ok(0);
         }
         let result = (|| -> Result<()> {
@@ -510,6 +516,9 @@ pub fn resume(p: &Project, selected: Option<Agent>) -> Result<i32> {
                     if let Pick::Assistant(a) = clients::choose(&p.root, false)? {
                         selected = Some(a);
                     }
+                }
+                8 => {
+                    crate::auto::hub(p)?;
                 }
                 7 => {
                     if manual(p)? {

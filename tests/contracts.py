@@ -96,7 +96,11 @@ def main():
             roblox / "examples/plans/cooperativo.json", "--yes")
         assert run(game, "detect", parsed=True)["adapter"] == "roblox"
         assert len(run(game, "status", "--json", parsed=True)) == 3
-        assert run(game, "snapshot", parsed=True)["total"] == 3
+        panel = run(game, "snapshot", parsed=True)
+        assert panel["total"] == 3
+        if os.sys.platform == "darwin":
+            assert panel["resources"]["available_mib"] > 0
+            assert 0 <= panel["resources"]["cpu_pct"] <= 100
         assert run(game, "route", parsed=True)["advisory"]
         assert isinstance(run(game, "inbox", parsed=True), list)
         assert run(game, "route", "--native", parsed=True)["assignments"] == []

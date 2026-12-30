@@ -1,4 +1,6 @@
 mod assistant;
+mod auto;
+mod checkpoint;
 mod compilers;
 mod deps;
 mod factory;
@@ -14,6 +16,7 @@ mod night;
 mod overview;
 mod project;
 mod proposal;
+mod providers;
 mod roadmap;
 mod roles;
 mod routing;
@@ -23,6 +26,7 @@ mod starter;
 mod supervise;
 mod team;
 mod terminal;
+mod trees;
 mod tui;
 use std::io::{self, IsTerminal};
 
@@ -40,6 +44,7 @@ const HELP: &str = concat!(
   harness start        Elige una IA o practica sin cuenta. Pasa de una idea a tu primera tarea.
   harness ai           Revisa tus clientes y elige una cuenta. Basta con una.
   harness open         Retoma un proyecto. Pulsa P para continuar o Tab para explorar.
+  harness auto         Reparte un plan entre tus cuentas. Usa quota-capture para leer cuotas.
 
 Uso   harness [-C RUTA] [--kind sdd|roblox] [--power PERFIL] COMANDO
       Sin comando abre el panel. Consulta harness COMANDO --help para ver opciones.
@@ -83,6 +88,10 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Preparar y ejecutar trabajo paralelo en copias Git
+    Auto(auto::Options),
+    /// Capturar de stdin un indicador de cuota reciente de Claude o Go
+    QuotaCapture { client: String },
     /// Crear o retomar un proyecto, planear y pasar a la primera tarea
     #[command(visible_alias = "empezar")]
     Start,
@@ -346,6 +355,7 @@ fn app(cli: Cli) -> Result<i32> {
         return overview::fleet(&cli.project);
     }
     match cli.command {
+        Some(Action::QuotaCapture { client }) => return providers::capture(&client),
         Some(Action::Start) => return assistant::start(&cli.project, cli.kind, cli.power),
         Some(Action::Ai(opts)) => return assistant::clients::run(&cli.project, opts),
         Some(Action::Compilers(opts)) => return compilers::run(&cli.project, opts),
@@ -391,6 +401,7 @@ fn app(cli: Cli) -> Result<i32> {
         }
     });
     match command {
+        Action::Auto(opts) => return auto::run(&p, opts),
         Action::Review { check: None } => return roadmap::review(&p),
         Action::Review { check: Some(slug) } => {
             roadmap::verify_ready(&p, &slug)?;
@@ -498,6 +509,7 @@ fn app(cli: Cli) -> Result<i32> {
             return p.run(&["status"]);
         }
         Action::Start
+        | Action::QuotaCapture { .. }
         | Action::Ai(_)
         | Action::Home
         | Action::Python { .. }

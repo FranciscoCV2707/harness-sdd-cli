@@ -76,7 +76,7 @@ impl Settings {
     }
     pub fn remap(&self, key: char) -> char {
         // Only navigation, never confirmations, live consent or shell actions.
-        if !key.is_ascii_uppercase() || matches!(key, 'R' | 'G' | 'P') {
+        if !key.is_ascii_uppercase() || matches!(key, 'R' | 'G' | 'P' | 'A') {
             return key;
         }
         self.keys

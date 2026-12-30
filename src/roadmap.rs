@@ -1,6 +1,12 @@
 //! The agent writes one proposal. The user can inspect it without executing
 //! any project code. Applying a proposal is distinct from approving a game.
+mod batch;
+pub(crate) use batch::status_text;
+pub use batch::{authorized, batch, complete, covered, ready_to_draft, scope};
 mod read;
+pub(crate) fn parse_json(bytes: &[u8]) -> anyhow::Result<serde_json::Value> {
+    read::parse(bytes, "lectura JSON")
+}
 mod review;
 mod roblox;
 pub use review::{review, verify_ready};
@@ -59,7 +65,7 @@ pub fn instructions(p: &Project) -> String {
     } else {
         "Las tareas nuevas pueden depender de otras del plan o del tablero. Conserva cualquier tarea anterior sin cambios. No escribas en feature_list.json."
     };
-    format!("Guarda únicamente {FILE} en la raíz del proyecto como JSON UTF-8, sin Markdown. Usa de 1 a 500 tareas. Cada slug debe tener de 2 a 51 caracteres, empezar con letra y usar solo a-z, 0-9 y guiones. Cada goal, accept y test debe ser concreto y tener de 12 a 500 caracteres. Define archivos relativos y dependencias sin ciclos. No ejecutes pruebas, comandos de aprobación, compras ni implementaciones. {extra} Ejemplo de formato, reemplaza el contenido con el plan acordado · {}",template(p.kind))
+    format!("Guarda únicamente {FILE} en la raíz del proyecto como JSON UTF-8, sin Markdown. Usa de 1 a 500 tareas. Cada slug debe tener de 2 a 51 caracteres, empezar con letra y usar solo a-z, 0-9 y guiones. Cada goal, accept y test debe ser concreto y tener de 12 a 500 caracteres. Define dependencias sin ciclos. Para cada tarea enumera rutas relativas exactas tanto de código como de pruebas. En Roblox incluye rbx.json si registras casos Luau. Separa módulos independientes en archivos diferentes para permitir trabajo en paralelo. Evita comodines y directorios. No ejecutes pruebas, comandos de aprobación, compras ni implementaciones. {extra} Ejemplo de formato, reemplaza el contenido con el plan acordado · {}",template(p.kind))
 }
 
 fn hash(data: &[u8]) -> String {
@@ -373,8 +379,14 @@ fn save_board(
         read::bytes(&backup)? == original && read::bytes(&board)? == original,
         "Cambió el tablero o el respaldo"
     );
-    tmp.persist(board)?;
-    Ok(())
+    batch::sync_status(p, data, || {
+        ensure!(
+            read::bytes(&board)? == original,
+            "El tablero cambió antes de guardarlo"
+        );
+        tmp.persist(board)?;
+        Ok(())
+    })
 }
 
 pub fn wizard(p: &Project) -> Result<i32> {
@@ -432,4 +444,11 @@ pub fn run(p: &Project, opts: Options) -> Result<i32> {
         output(&v.next(p))?;
     }
     Ok(0)
+}
+
+pub fn prepare_decisions(p: &Project) -> Result<()> {
+    if p.kind == Kind::Sdd {
+        review::decisions(p, true)?;
+    }
+    ready_to_draft(p)
 }

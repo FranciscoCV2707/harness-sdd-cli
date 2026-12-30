@@ -135,13 +135,13 @@ fn executable(path: &Path, excluded: &Exclusion) -> Option<PathBuf> {
 }
 
 #[derive(Debug)]
-struct Program {
+pub(crate) struct Program {
     path: PathBuf,
     script: Option<PathBuf>,
     search_path: std::ffi::OsString,
 }
 impl Program {
-    fn find(agent: Agent, base: &Path) -> Option<Self> {
+    pub(crate) fn find(agent: Agent, base: &Path) -> Option<Self> {
         let root = Exclusion::new(base)?;
         let mut paths: Vec<_> = env::split_paths(&env::var_os("PATH").unwrap_or_default())
             .filter(|p| p.is_absolute())
@@ -200,7 +200,7 @@ impl Program {
         #[cfg(not(windows))]
         None
     }
-    fn command(&self, dir: &Path) -> Command {
+    pub(crate) fn command(&self, dir: &Path) -> Command {
         let mut cmd = Command::new(&self.path);
         if let Some(ref path) = self.script {
             cmd.arg(path);
@@ -212,10 +212,11 @@ impl Program {
             .env_remove("NODE_PATH")
             .env_remove("CLAUDE_CONFIG_DIR")
             .env_remove("CODEX_HOME")
-            .env_remove("AGY_API_KEY");
+            .env_remove("AGY_API_KEY")
+            .env_remove("HARNESS_GO_USAGE_KEY");
         cmd
     }
-    fn inspect(&self, args: &[&str]) -> Result<(bool, String)> {
+    pub(crate) fn inspect(&self, args: &[&str]) -> Result<(bool, String)> {
         let cwd = tempfile::tempdir()?;
         let mut out = tempfile::tempfile()?;
         let mut child = self
@@ -244,7 +245,7 @@ impl Program {
         ensure!(data.len() <= 65536, "Respuesta de cuenta inesperada");
         Ok((exit.success(), String::from_utf8_lossy(&data).to_string()))
     }
-    fn account(&self, a: Agent) -> Result<bool> {
+    pub(crate) fn account(&self, a: Agent) -> Result<bool> {
         let args: &[&str] = match a {
             Agent::Codex => &["login", "status"],
             Agent::Claude => &["auth", "status", "--json"],
@@ -436,7 +437,7 @@ pub fn choose(base: &Path, allow_manual: bool) -> Result<Pick> {
     }
 }
 
-fn go_model(s: &str) -> bool {
+pub(crate) fn go_model(s: &str) -> bool {
     s.strip_prefix("opencode-go/").is_some_and(|id| {
         !id.is_empty()
             && id.len() <= 96

@@ -59,6 +59,9 @@ jobs:
           python tests/supervision.py target/debug/harness
           if [[ "$RUNNER_OS" == "Windows" ]]; then python tests/win_supervision.py target/debug/harness "$RUNNER_TEMP/sdd"; fi
           python tests/contracts.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            python3 tests/batch_pty.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
+          fi
       - run: cargo test --locked --all-targets
         if: success() || failure()
         timeout-minutes: 5
@@ -67,13 +70,13 @@ jobs:
         run: python tests/package.py debug test-dist
       - name: Build release
         if: >-
-          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
+          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v4.0.0')
         run: |
           cargo build --release --locked --bin harness
           python tests/package.py release dist
       - name: Verify Apple Silicon and cross-compile Intel on the same Mac
         if: >-
-          runner.os == 'macOS' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
+          runner.os == 'macOS' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v4.0.0')
         run: |
           lipo dist/harness-macos-arm64 -verify_arch arm64
           codesign --verify dist/harness-macos-arm64
@@ -87,7 +90,7 @@ jobs:
           shasum -a 256 harness-macos-x86_64 > harness-macos-x86_64.sha256
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: >-
-          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
+          github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v4.0.0')
         with:
           name: harness-${{ matrix.os }}
           path: dist/*
@@ -96,7 +99,7 @@ jobs:
   release:
     needs: test
     if: >-
-      github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v3.2.0')
+      github.repository == 'FranciscoCV2707/harness-sdd-cli' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v4.0.0')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -114,4 +117,4 @@ jobs:
           for file in harness-linux-x86_64 harness-macos-x86_64 harness-macos-arm64 harness-windows-x86_64.exe; do
             sha256sum -c "$file.sha256"
           done
-          gh release create v3.2.0 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Harness SDD CLI 3.2.0" --notes "Asistente de idea a tareas, elección de cliente por suscripción, compiladores por proyecto y supervisión avanzada en Windows. Descarga el ejecutable de tu sistema o usa los instaladores del README. Cada binario tiene un archivo SHA-256."
+          gh release create v4.0.0 ./* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Harness SDD CLI 4.0.0" --notes "Aprobación por lotes, hasta cuatro clientes en paralelo según su cuota, revisión independiente y pruebas en copias Git para SDD y Roblox. Lee las condiciones de uso incluido y el paso de configuración en el README. Descarga el ejecutable de tu sistema o usa los instaladores del README. Cada binario tiene un archivo SHA-256."
