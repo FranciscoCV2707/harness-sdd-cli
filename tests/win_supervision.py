@@ -72,13 +72,15 @@ python3 -I lib/harness/supervisor.py forecast .
     assert (scenario / "peak-mib").is_file()
     out = scenario / "output"
     stored, = out.glob("test.*")
-    assert "candidata" in run(binary, "artifacts", "--older-hours", "0")
+    data = run(binary, "artifacts", "--older-hours", "0")
+    assert "candidata" in data, data
     with stored.open("rb"):
         data = run(binary, "artifacts", "--older-hours", "0", "--apply")
         assert stored.exists() and "se conserva" in data, data
-    run(binary, "artifacts", "--older-hours", "0", "--apply")
-    assert not stored.exists() and (out / "compiled").exists()
-    assert "candidata" in run(binary, "artifacts", "--builds", "--older-hours", "0")
+    data = run(binary, "artifacts", "--older-hours", "0", "--apply")
+    assert not stored.exists() and (out / "compiled").exists(), data
+    data = run(binary, "artifacts", "--builds", "--older-hours", "0")
+    assert "candidata" in data, data
     (out / "compiled/file.txt").write_bytes(b"modified")
     blocked = run(binary, "artifacts", "--builds", "--older-hours", "0", "--apply")
     assert (out / "compiled/file.txt").exists() and "se conserva" in blocked, blocked

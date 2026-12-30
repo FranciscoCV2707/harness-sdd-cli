@@ -70,18 +70,16 @@ pub fn native(path: &Path) -> PathBuf {
 pub fn shell() -> Command {
     // Fail closed if discovery fails. An empty program cannot start WSL.
     let mut cmd = Command::new(git_bash().unwrap_or_default());
-    let launch = include_str!("win_sdd/launch.sh")
-        .replace("# __WINDOWS_GUARD__", include_str!("win_sdd/guard.py"))
-        .replace("# __WINDOWS_NATIVE__", include_str!("win_sdd/native.py"))
-        .replace("# __WINDOWS_JUNIT__", include_str!("win_sdd/junit.py"))
-        .replace("\r\n", "\n");
+    let launch = include_str!("win_sdd/launch.sh").replace("\r\n", "\n");
     cmd.args(["--noprofile", "--norc", "-c", &launch, "harness"])
         .env_remove("MSYS2_ARG_CONV_EXCL")
         .env_remove("MSYS_NO_PATHCONV")
         .env_remove("MSYS2_ENV_CONV_EXCL")
-        // Keep the command line well below CreateProcessW's 32767-character
-        // limit. These two inputs are consumed and unset by launch.sh before
-        // running project commands, without expansion or evaluation by Bash.
+        // Keep the command line below Git Bash's argument limit. launch.sh
+        // consumes these values as data and unsets them before running scripts.
+        .env("HARNESS_CLI_NATIVE", include_str!("win_sdd/native.py"))
+        .env("HARNESS_CLI_JUNIT", include_str!("win_sdd/junit.py"))
+        .env("HARNESS_CLI_GUARD", include_str!("win_sdd/guard.py"))
         .env("HARNESS_CLI_BRIDGE", include_str!("win_sdd/bridge.py"))
         .env("HARNESS_CLI_FILES", include_str!("win_sdd/files.py"))
         .env("HARNESS_CLI_PYTHON", python().unwrap_or_default())

@@ -21,16 +21,10 @@ bridge="$(mktemp -d "$TMPDIR/harness-win.XXXXXXXX")"
 trap 'rm -rf -- "$bridge"' EXIT
 printf '%s' "$HARNESS_CLI_BRIDGE" >"$bridge/bridge.py"
 printf '%s' "$HARNESS_CLI_FILES" >"$bridge/files.py"
-unset HARNESS_CLI_BRIDGE HARNESS_CLI_FILES
-cat >"$bridge/native.py" <<'WINDOWS_NATIVE'
-# __WINDOWS_NATIVE__
-WINDOWS_NATIVE
-cat >"$bridge/junit.py" <<'WINDOWS_JUNIT'
-# __WINDOWS_JUNIT__
-WINDOWS_JUNIT
-cat >"$bridge/guard.py" <<'WINDOWS_GUARD'
-# __WINDOWS_GUARD__
-WINDOWS_GUARD
+printf '%s' "$HARNESS_CLI_NATIVE" >"$bridge/native.py"
+printf '%s' "$HARNESS_CLI_JUNIT" >"$bridge/junit.py"
+printf '%s' "$HARNESS_CLI_GUARD" >"$bridge/guard.py"
+unset HARNESS_CLI_BRIDGE HARNESS_CLI_FILES HARNESS_CLI_NATIVE HARNESS_CLI_JUNIT HARNESS_CLI_GUARD
 # A real command on PATH is needed for "exec python3" and nested Bash calls.
 # Keep Python's isolated mode and use LF in the text Bash captures with $().
 cat >"$bridge/python3" <<'PYLAUNCH'
