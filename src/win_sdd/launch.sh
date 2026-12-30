@@ -15,9 +15,19 @@ export TMPDIR
 unset HARNESS_CLI_LEASE
 HARNESS_CLI_HOME="$(cygpath -w "$HOME")"
 HARNESS_CLI_TEMP="$(cygpath -w "$TMPDIR")"
-export HARNESS_CLI_HOME HARNESS_CLI_TEMP
+HARNESS_CLI_BASH="$(cygpath -w /usr/bin/bash.exe)"
+export HARNESS_CLI_HOME HARNESS_CLI_TEMP HARNESS_CLI_BASH
 bridge="$(mktemp -d "$TMPDIR/harness-win.XXXXXXXX")"
 trap 'rm -rf -- "$bridge"' EXIT
+printf '%s' "$HARNESS_CLI_BRIDGE" >"$bridge/bridge.py"
+printf '%s' "$HARNESS_CLI_FILES" >"$bridge/files.py"
+unset HARNESS_CLI_BRIDGE HARNESS_CLI_FILES
+cat >"$bridge/native.py" <<'WINDOWS_NATIVE'
+# __WINDOWS_NATIVE__
+WINDOWS_NATIVE
+cat >"$bridge/junit.py" <<'WINDOWS_JUNIT'
+# __WINDOWS_JUNIT__
+WINDOWS_JUNIT
 cat >"$bridge/guard.py" <<'WINDOWS_GUARD'
 # __WINDOWS_GUARD__
 WINDOWS_GUARD
@@ -28,13 +38,13 @@ cat >"$bridge/python3" <<'PYLAUNCH'
 set -eu
 options=(-X utf8)
 if [[ ${1:-} == -I ]]; then options+=(-I); shift; fi
+if [[ ${1:-} =~ (^|/)lib/harness/(supervisor|monitor|artifacts|subscriptions|gateway|providers|routing|dashboard|reports)\.py$ ]]; then
+    exec "$HARNESS_CLI_PYTHON" -I -X utf8 "${0%/*}/bridge.py" "$@"
+fi
 case "${1:-}" in
     lib/harness/workload.py)
         shift
         exec "$HARNESS_CLI_PYTHON" -I -X utf8 "${0%/*}/guard.py" "$@" ;;
-    */lib/harness/supervisor.py|lib/harness/supervisor.py|*/lib/harness/monitor.py|lib/harness/monitor.py|*/lib/harness/artifacts.py|lib/harness/artifacts.py)
-        echo "SDD exige bloqueos o supervisión POSIX para este paso. Se detiene sin omitir las protecciones." >&2
-        exit 75 ;;
     -c|-|*.py)
         exec "$HARNESS_CLI_PYTHON" "${options[@]}" -c '
 import runpy, sys
@@ -53,8 +63,8 @@ chmod +x "$bridge/python3"
 export PATH="$bridge:$PATH"
 # publish runs check --fresh --brief after confirmation. setup may run
 # build and test commands via "harness run". Keep the lock across these too.
-if [[ $1 == scripts/harness && ${2:-} =~ ^(check|publish|setup)$ ]]; then
-    "$HARNESS_CLI_PYTHON" -I -X utf8 "$bridge/guard.py" guard "$(cygpath -w /usr/bin/bash.exe)" --noprofile --norc "$@"
+if [[ $1 == scripts/harness && ${2:-} =~ ^(check|publish|setup|run)$ ]]; then
+    "$HARNESS_CLI_PYTHON" -I -X utf8 "$bridge/guard.py" guard "$HARNESS_CLI_BASH" --noprofile --norc "$@"
 else
     bash --noprofile --norc "$@"
 fi

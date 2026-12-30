@@ -124,7 +124,9 @@ def main():
         assert len(projects) == 4
         if os.environ.get("TEST_BOOTSTRAP"):
             print("SDD + Roblox new from GitHub OK", flush=True)
-        print("Roblox OK")
+        print("Roblox OK",flush=True)
+        from roadmap_contract import exercise
+        exercise(run, app, extra, roblox)
 
 
 if __name__ == "__main__":

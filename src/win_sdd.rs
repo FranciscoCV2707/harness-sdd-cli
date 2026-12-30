@@ -72,11 +72,18 @@ pub fn shell() -> Command {
     let mut cmd = Command::new(git_bash().unwrap_or_default());
     let launch = include_str!("win_sdd/launch.sh")
         .replace("# __WINDOWS_GUARD__", include_str!("win_sdd/guard.py"))
+        .replace("# __WINDOWS_NATIVE__", include_str!("win_sdd/native.py"))
+        .replace("# __WINDOWS_JUNIT__", include_str!("win_sdd/junit.py"))
         .replace("\r\n", "\n");
     cmd.args(["--noprofile", "--norc", "-c", &launch, "harness"])
         .env_remove("MSYS2_ARG_CONV_EXCL")
         .env_remove("MSYS_NO_PATHCONV")
         .env_remove("MSYS2_ENV_CONV_EXCL")
+        // Keep the command line well below CreateProcessW's 32767-character
+        // limit. These two inputs are consumed and unset by launch.sh before
+        // running project commands, without expansion or evaluation by Bash.
+        .env("HARNESS_CLI_BRIDGE", include_str!("win_sdd/bridge.py"))
+        .env("HARNESS_CLI_FILES", include_str!("win_sdd/files.py"))
         .env("HARNESS_CLI_PYTHON", python().unwrap_or_default())
         .env("HARNESS_JSON_RUNTIME", "python3")
         .env("LC_ALL", "C.UTF-8");

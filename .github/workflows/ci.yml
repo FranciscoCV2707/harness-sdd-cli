@@ -56,6 +56,7 @@ jobs:
           checkout_ref roblox FranciscoCV2707/roblox-sdd-harness 961e9d0aece4caeed28ea4bb9c7329408ace2ca2
           if [[ "$RUNNER_OS" == "Linux" || "$RUNNER_OS" == "Windows" ]]; then export TEST_BOOTSTRAP=1; fi
           python tests/supervision.py target/debug/harness
+          if [[ "$RUNNER_OS" == "Windows" ]]; then python tests/win_supervision.py target/debug/harness "$RUNNER_TEMP/sdd"; fi
           python tests/contracts.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
       - run: cargo test --locked --all-targets
         if: success() || failure()

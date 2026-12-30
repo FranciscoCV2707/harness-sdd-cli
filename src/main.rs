@@ -1,3 +1,4 @@
+mod compilers;
 mod deps;
 mod factory;
 mod herdr;
@@ -12,6 +13,7 @@ mod night;
 mod overview;
 mod project;
 mod proposal;
+mod roadmap;
 mod roles;
 mod routing;
 mod skills;
@@ -41,8 +43,8 @@ const HELP: &str = concat!(
 Uso   harness [-C RUTA] [--kind sdd|roblox] [--power PERFIL] COMANDO
       Sin comando abre el panel. Consulta harness COMANDO --help para ver opciones.
 
-Primeros pasos       home  deps  new  open  init  doctor  setup  upgrade
-Proyecto y tareas    board  status  plan  brief  inbox  projects  fleet  detect
+Primeros pasos       home  deps  compilers  new  open  init  doctor  setup  upgrade
+Proyecto y tareas    board  status  plan  roadmap  brief  inbox  projects  fleet  detect
 Agentes              team  route  roles  handoff  proposal  night  history
                      recover  resume  stop  supervise
 Pruebas              check  report  audit  compare  python  run  build
@@ -80,6 +82,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Detectar compiladores por los archivos del proyecto. --install pide confirmación
+    #[command(visible_alias = "compiladores")]
+    Compilers(compilers::Options),
+    /// Revisar PLAN.harness.json y convertirlo en tareas pendientes
+    #[command(visible_alias = "propuesta")]
+    Roadmap(roadmap::Options),
     /// Vigilar pruebas, compilación o cambios con límites. Sin enviar tareas a IA
     Supervise(supervise::Options),
     /// Crear build/game.rbxlx en Roblox sin subir el juego
@@ -324,6 +332,7 @@ fn app(cli: Cli) -> Result<i32> {
         return overview::fleet(&cli.project);
     }
     match cli.command {
+        Some(Action::Compilers(opts)) => return compilers::run(&cli.project, opts),
         Some(Action::Python { args }) => return deps::python(&cli.project, args),
         Some(Action::Guide { query }) => {
             let kind = cli
@@ -366,6 +375,7 @@ fn app(cli: Cli) -> Result<i32> {
         }
     });
     match command {
+        Action::Roadmap(opts) => return roadmap::run(&p, opts),
         Action::Supervise(opts) => return supervise::run(&p, opts),
         Action::Build => {
             anyhow::ensure!(
@@ -469,6 +479,7 @@ fn app(cli: Cli) -> Result<i32> {
         Action::Home
         | Action::Python { .. }
         | Action::Guide { .. }
+        | Action::Compilers(_)
         | Action::Deps(_)
         | Action::New(_)
         | Action::Open { .. }
