@@ -33,7 +33,20 @@ pub fn hub(p: &Project) -> Result<i32> {
     loop {
         let s = state::load(p)?;
         let at = if !s["work"].as_object().unwrap().is_empty() {
-            7
+            if s["phase"] == "paused" {
+                if s["work"]
+                    .as_object()
+                    .unwrap()
+                    .values()
+                    .any(|w| matches!(w["state"].as_str(), Some("interrupted" | "manual")))
+                {
+                    10
+                } else {
+                    8
+                }
+            } else {
+                7
+            }
         } else if state::policy(p).is_err() {
             0
         } else if !roadmap::ready(p)
@@ -65,8 +78,7 @@ pub fn hub(p: &Project) -> Result<i32> {
         } else {
             5
         };
-        let mut order = (0..ITEMS.len()).collect::<Vec<_>>();
-        order[..=at].rotate_right(1);
+        let order = (0..ITEMS.len()).collect::<Vec<_>>();
         let labels = order
             .iter()
             .map(|i| {
@@ -81,7 +93,7 @@ pub fn hub(p: &Project) -> Result<i32> {
             .iter()
             .map(|i| (ITEMS[*i].1, ITEMS[*i].2))
             .collect::<Vec<_>>();
-        let Some(index) = home::choose("Trabajo en paralelo", &labels, &hints)? else {
+        let Some(index) = home::choose_from("Trabajo en paralelo", &labels, &hints, at)? else {
             return Ok(0);
         };
         let n = order[index];
@@ -107,9 +119,13 @@ pub fn hub(p: &Project) -> Result<i32> {
                     },
                 )?,
                 4 => {
-                    let before = p.board()?;
-                    if approve(p, &[])? == 0 && p.board()? != before {
-                        checkpoint(p, false)?;
+                    if approve(p, &[])? && checkpoint(p, false)? == 0 && trees::baseline(p).is_ok()
+                    {
+                        let batch = plan(p, false, 4, &readings(p)?, &s["work"])?;
+                        preview(&batch.report);
+                        if !batch.picks.is_empty() {
+                            launch(p, "run")?;
+                        }
                     }
                 }
                 5 => preview(&plan(p, false, 4, &readings(p)?, &s["work"])?.report),
@@ -243,6 +259,11 @@ pub fn preview(s: &Value) {
         "\n{} pendientes · {} plazas · sin iniciar IA",
         s["remaining"], s["capacity"]
     );
+    if let Some(reasons) = s["reasons"].as_array() {
+        for reason in reasons.iter().filter_map(Value::as_str) {
+            println!("  {reason}");
+        }
+    }
     if let Some(rows) = s["assignments"].as_array() {
         for a in rows {
             println!(
@@ -401,7 +422,16 @@ pub fn watch(p: &Project, mut child: Option<Child>) -> Result<i32> {
         home::tty(),
         "Usa auto status para consultar desde una terminal sin interfaz"
     );
-    let mut term = ratatui::try_init()?;
+    let mut term = match ratatui::try_init() {
+        Ok(t) => t,
+        Err(e) => {
+            if let Some(mut c) = child {
+                let _ = signal(p, true);
+                let _ = c.wait();
+            }
+            return Err(e.into());
+        }
+    };
     let result = (|| -> Result<i32> {
         let mut tip = if child.is_some() {
             "p  Pausar    s  Detener    El panel sigue abierto hasta terminar"

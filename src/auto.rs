@@ -390,7 +390,7 @@ fn plan(p: &Project, draft: bool, workers: usize, quotas: &Value, work: &Value) 
     let pending = tasks.len();
     let picks = schedule::schedule(tasks, quotas, cap, &mut blocked);
     let report = json!({"preview":true,"draft":draft,"capacity":cap,"resources":snapshot["resources"],
-        "remaining":remaining,"eligible":pending,"blocked":blocked,"quotas":quotas,
+        "remaining":remaining,"eligible":pending,"reasons":routing::resources(p.kind,&snapshot)["reasons"],"blocked":blocked,"quotas":quotas,
         "assignments":picks.iter().map(Pick::info).collect::<Vec<_>>()});
     Ok(Round { picks, report })
 }
@@ -426,7 +426,7 @@ fn signal(p: &Project, stop: bool) -> Result<()> {
     );
     Ok(())
 }
-fn approve(p: &Project, ids: &[String]) -> Result<i32> {
+fn approve(p: &Project, ids: &[String]) -> Result<bool> {
     let root = state::dir(p)?;
     let _lock = state::lock(&root.join("run.lock"))?;
     ensure!(
@@ -468,7 +468,7 @@ pub fn run(p: &Project, opts: Options) -> Result<i32> {
             }
             Ok(0)
         }
-        Some(Action::Approve { ids }) => approve(p, &ids),
+        Some(Action::Approve { ids }) => approve(p, &ids).map(|_| 0),
         Some(Action::Plan { json, draft }) => {
             let s = state::load(p)?;
             let preview = plan(p, draft, 4, &readings(p)?, &s["work"])?;

@@ -370,7 +370,7 @@ fn snapshot(p: &Project, original: &[u8], ctx: &str, items: &[Selection]) -> Res
 }
 
 /// Supersedes earlier grants, including when the user narrows the selection.
-pub fn batch(p: &Project, ids: &[String]) -> Result<i32> {
+pub fn batch(p: &Project, ids: &[String]) -> Result<bool> {
     ensure!(io::stdin().is_terminal()&&io::stderr().is_terminal()&&io::stdout().is_terminal(),"La autorización requiere una persona en una terminal interactiva. No se acepta --yes ni una tubería.");
     let ctx = context(p)?;
     let (original, list) = rows(p)?;
@@ -433,7 +433,7 @@ pub fn batch(p: &Project, ids: &[String]) -> Result<i32> {
     let reply=review::ask(&format!("Escribe AUTORIZAR {short} AAAA-MM-DD con la fecha real si aceptas cada documento y confías en el proyecto. Intro cancela."))?;
     if reply.is_empty() {
         println!("Sin cambios.");
-        return Ok(0);
+        return Ok(false);
     }
     let date = date_reply(&reply, short)?;
     let _lock = review::game_lock(p)?;
@@ -493,7 +493,7 @@ pub fn batch(p: &Project, ids: &[String]) -> Result<i32> {
         "El tablero está preparado pero no se pudo guardar el permiso. Repite la autorización",
     )?;
     println!("Lote autorizado · {} tareas. Revisa y guarda estos cambios en un commit local antes de ejecutar el equipo.",items.len());
-    Ok(0)
+    Ok(true)
 }
 
 fn stamp(p: &Project) -> Result<String> {

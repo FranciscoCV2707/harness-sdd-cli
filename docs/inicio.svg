@@ -1,9 +1,9 @@
 <svg viewBox="0 0 1072 512" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="16">
-<title>Panel de Harness SDD CLI 3.2.0</title>
+<title>Panel de Harness SDD CLI 4.0.0</title>
 <rect width="100%" height="100%" fill="#0b1423" rx="12"/>
 <rect x="26" y="36" width="110" height="20" fill="#46dcca"/>
 <text x="26 36 46 56 66 76 86 96 106" y="52" fill="#0b1423" xml:space="preserve" font-weight="bold">  HARNESS</text>
-<text x="136 146 156 166 176 186 196 206 216 226 236 246 256 266 276 286 296" y="52" fill="#a4bbd4" xml:space="preserve" font-weight="bold">  SDD   /   3.2.0</text>
+<text x="136 146 156 166 176 186 196 206 216 226 236 246 256 266 276 286 296" y="52" fill="#a4bbd4" xml:space="preserve" font-weight="bold">  SDD   /   4.0.0</text>
 <text x="336 346 356 366 376 386" y="52" fill="#e3ecf8" xml:space="preserve" font-weight="bold">Inicio</text>
 <rect x="26" y="76" width="10" height="20" fill="#111e30"/>
 <text x="26" y="92" fill="#435d7a" xml:space="preserve">╭</text>

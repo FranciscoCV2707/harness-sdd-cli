@@ -2,6 +2,7 @@
 
 | Versión | Cambio principal |
 | --- | --- |
+| 4.0.0 | Nuevo menú A y comando `auto` para lotes con hasta cuatro clientes por cuota, copias Git aisladas, revisión independiente, pruebas, pausa y recuperación en SDD y Roblox 25 |
 | 3.2.0 | Asistente desde la idea hasta la primera tarea, sesión con un cliente elegido, planes y revisión humana, compiladores por proyecto, supervisión nativa de Windows x64 y Roblox 25 |
 | 3.1.0 | Asistente para Windows x64, Git Bash y Python privados, herramientas de Roblox 24, recursos Win32, nueve categorías, ayuda por acción y búsqueda en español |
 | 3.0.0 | Binarios por plataforma, actualización voluntaria, configuración y guía de migración desde 2.0 |

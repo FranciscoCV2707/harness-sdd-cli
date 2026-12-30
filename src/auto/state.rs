@@ -187,8 +187,10 @@ pub struct Lease {
 }
 impl Lease {
     pub fn acquire(name: &str) -> Result<Self> {
+        Self::acquire_in(&journal::base()?, name)
+    }
+    pub(super) fn acquire_in(root: &Path, name: &str) -> Result<Self> {
         ensure!(crate::providers::IDS.contains(&name), "Cliente inválido");
-        let root = journal::base()?;
         let f = lock(&root.join(format!("account-{name}.lock")))?;
         Ok(Self {
             _file: f,

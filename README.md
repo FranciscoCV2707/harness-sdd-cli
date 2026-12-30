@@ -1,8 +1,10 @@
-# Harness SDD CLI 3.2.0
+# Harness SDD CLI 4.0.0
 
-**Empieza con una idea y una sola IA.** Conversa en la terminal, revisa el plan y elige la primera tarea. Harness guarda el trabajo en una carpeta de tu PC. Puedes cerrar la terminal y continuar desde el tablero otro día.
+**Crea el plan con una IA y reparte el trabajo entre hasta cuatro.** Usa Codex, Claude Code, Antigravity CLI y OpenCode Go con SDD o Roblox SDD. Revisa el lote una vez y sigue el progreso desde la terminal en Windows nativo, Linux o macOS.
 
-[Descargar para Windows x64](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.2.0/harness-windows-x86_64.exe) · [Linux y macOS](#instalar-en-linux-wsl2-y-macos) · [Guía con un ejemplo completo](docs/planes.md) · [Referencia rápida](#referencia-rápida)
+**Si vienes de 3.2.0**, ejecuta `harness upgrade --apply`, entra en tu proyecto y abre [`harness auto`](#trabajar-en-paralelo-con-tus-ia). Primero revisa [cuentas, cuotas y gastos adicionales](docs/cuotas.md). Si aún no tienes proyecto, empieza con `harness start`.
+
+[Descargar para Windows x64](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v4.0.0/harness-windows-x86_64.exe) · [Linux y macOS](#instalar-en-linux-wsl2-y-macos) · [Guía con un ejemplo completo](docs/planes.md) · [Referencia rápida](#referencia-rápida)
 
 ## Instalar en Windows
 
@@ -14,16 +16,16 @@ harness --version
 harness start
 ```
 
-Comprueba que aparezca `3.2.0`. Actualizar la CLI conserva las plantillas de tus proyectos. Si descargaste un ejecutable suelto, usa el nuevo archivo o el instalador de abajo.
+Comprueba que aparezca `4.0.0`. Actualizar la CLI conserva las plantillas de tus proyectos. Si descargaste un ejecutable suelto, usa el nuevo archivo o el instalador de abajo.
 
-**Si es tu primera vez**, descarga [harness-windows-x86_64.exe](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.2.0/harness-windows-x86_64.exe). Guárdalo en una carpeta de trabajo, ábrelo y elige **Empezar con una idea**. No necesitas WSL2, Rust, OpenFactory ni Herdr para abrir el programa.
+**Si es tu primera vez**, descarga [harness-windows-x86_64.exe](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v4.0.0/harness-windows-x86_64.exe). Guárdalo en una carpeta de trabajo, ábrelo y elige **Empezar con una idea**. No necesitas WSL2, Rust, OpenFactory ni Herdr para abrir el programa.
 
 ![Inicio de Harness con la opción para empezar desde cero](docs/inicio.svg)
 
 Para instalar el comando `harness` en tu cuenta de Windows, puedes [revisar el instalador](install.ps1) y ejecutar estas líneas en PowerShell.
 
 ```powershell
-$script = Invoke-RestMethod https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.2.0/install.ps1
+$script = Invoke-RestMethod https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v4.0.0/install.ps1
 & ([scriptblock]::Create($script))
 harness start
 ```
@@ -37,8 +39,8 @@ Imagina que quieres hacer un juego de cocina para dos personas. Solo necesitas s
 3. **Habla con tu IA.** Escribe tu idea o pulsa Intro para explicarla durante la conversación. Confirma que tienes cuota incluida. Se abre el cliente en esa terminal. Puedes hacerle preguntas y corregir el alcance antes de continuar.
 4. **Recoge el plan.** Cuando estés conforme, dile **«Guarda el plan»**. Espera a que escriba `PLAN.harness.json` y sal del cliente con su opción de salir. Mantén abierta la terminal. Harness lee el archivo y te muestra tareas, dependencias y pruebas. No tienes que copiar la conversación ni redactar JSON.
 5. **Revisa y aplica.** Acepta solo las tareas que quieres incorporar como pendientes. Si necesitas cambios, cancela y vuelve a **Planear con IA**. En Roblox hay una decisión adicional para aprobar el diseño del juego. Puedes aplazarla sin perder el plan.
-6. **Define una tarea.** Acepta abrir la primera con la misma IA o pulsa **P** (Mayús + p) en el tablero y confirma con **s**. Elige **Trabajar en una tarea → Definir**. Esta vez la IA entra en tu proyecto real para preparar los requisitos y las pruebas. Las aprobaciones son tuyas.
-7. **Autoriza y prueba.** Desde **P → Revisar especificación** lee los documentos. Si estás de acuerdo, completa la aprobación y la fecha en tu editor. En Windows se ofrece el Bloc de notas. Escribe la frase que muestra la CLI. Vuelve a **Trabajar en una tarea → Programar** y después a **Verificar resultado**. La [guía de decisiones y pruebas](docs/planes.md) explica cada archivo.
+6. **Elige cómo trabajar.** Para repartir entre tus cuentas, escribe **a** y sigue [Trabajo en paralelo](#trabajar-en-paralelo-con-tus-ia). Si prefieres una sola IA, escribe **s** para abrir la primera tarea o pulsa **P** (Mayús + p) en el tablero y confirma con **s**. Elige **Trabajar en una tarea → Definir**. Esta vez la IA entra en tu proyecto real para preparar los requisitos y las pruebas. Las aprobaciones son tuyas.
+7. **Si elegiste una sola IA, autoriza y prueba.** Desde **P → Revisar especificación** lee los documentos. Si estás de acuerdo, completa la aprobación y la fecha en tu editor. En Windows se ofrece el Bloc de notas. Escribe la frase que muestra la CLI. Vuelve a **Trabajar en una tarea → Programar** y después a **Verificar resultado**. La [guía de decisiones y pruebas](docs/planes.md) explica cada archivo.
 
 Puedes empezar la conversación con este mensaje.
 
@@ -59,7 +61,79 @@ Puedes empezar la conversación con este mensaje.
 
 Harness no compra créditos ni requiere otra suscripción. El cliente de IA puede consumir cuota y tener opciones de cobro propias. Confirma que el modelo está incluido y desactiva el gasto adicional en tu cuenta antes de aceptar. La CLI comprueba la sesión, sin acceso al saldo ni al contrato de facturación. No pegues contraseñas ni claves en el encargo.
 
-La planificación empieza en una carpeta temporal con tu idea y las instrucciones de formato. Harness solicita permiso antes de incluir un plan anterior y solo recoge la propuesta. Esto **no aísla los permisos del cliente**. Revisa sus solicitudes de acceso y evita información confidencial. Al abrir una tarea, el cliente trabaja directamente en tu carpeta. Confirma únicamente en proyectos de confianza.
+La planificación empieza en una carpeta temporal con tu idea y las instrucciones de formato. Harness solicita permiso antes de incluir un plan anterior y solo recoge la propuesta. Esto **no aísla los permisos del cliente**. Revisa sus solicitudes de acceso y evita información confidencial. Al abrir una tarea individual con P, el cliente trabaja directamente en tu carpeta. Con A utiliza una copia Git. Confirma únicamente en proyectos de confianza.
+
+## Trabajar en paralelo con tus IA
+
+**Si ya tienes un plan aplicado**, entra en la carpeta de tu proyecto y ejecuta `harness auto`. También puedes pulsar **A** en el tablero. Si empiezas desde cero, usa `harness start`, conversa con una IA, pídele **«Guarda el plan»**, sal del cliente y revisa las tareas. Cuando te pregunte cómo continuar, escribe **a**.
+
+![Menú de trabajo en paralelo con las instrucciones de cada paso](docs/paralelo.svg)
+
+### Antes de iniciar
+
+1. Abre `harness ai` y comprueba el acceso en cada cliente que quieras usar. Puedes planear con una sola IA. Para que el equipo integre código automáticamente necesita una segunda IA que pueda revisarlo.
+2. Desactiva recargas, uso de saldo, créditos de respaldo y consumo adicional en las cuentas. Elige solo modelos incluidos. Si no puedes desactivar los extras, deja fuera esa cuenta. **Harness no controla tu factura**. Una solicitud puede cruzar el límite de tu proveedor incluso si había cuota al iniciarla.
+3. Sigue la [guía de cuotas de las cuatro cuentas](docs/cuotas.md). Codex y Antigravity consultan sus clientes. Claude necesita una lectura reciente de `statusLine`. Go necesita la consulta de uso del mismo espacio de trabajo o una captura reciente por entrada estándar. Elige en `/models` un identificador de tu plan `opencode-go/`. No envíes claves al chat ni las guardes en el proyecto.
+
+### Qué hacer en el menú A
+
+| Paso | Tu decisión | Qué hace Harness |
+| --- | --- | --- |
+| 1. Elegir mis cuentas | Selecciona `codex,claude,agy,opencode` o un subconjunto. Confirma que verificaste los gastos. | Guarda el permiso para este proyecto durante un máximo de 24 horas. |
+| 2. Comprobar las cuotas | Revisa las cuentas activas. | Muestra el porcentaje restante de la ventana más restrictiva. Si desconoce la cuota, deja ese cliente en pausa. |
+| 3. Preparar la base local | Confirma las decisiones y revisa los archivos que se guardarán. | Prepara una rama de trabajo y un punto de partida en Git. Usa tu identidad de Git. No publica nada. |
+| 4. Pedir borradores | Úsalo cuando falten especificaciones completas. | Pide requisitos, diseño, pasos y trazabilidad en paralelo. Roblox suele generarlos al aplicar el plan. Conserva los que ya existen. |
+| 5. Aprobar el lote | Lee los documentos, las pruebas y los archivos permitidos. Si aceptas, escribe la frase y la fecha que pide la terminal. | Registra tu autorización para el conjunto revisado. Te ofrece guardarlo, ver el reparto e iniciar la ejecución. |
+| 6. Ver reparto previsto | Consulta qué podría comenzar ahora y qué debe esperar. | Lee los recursos y las cuotas sin enviar encargos a un modelo. |
+| 7. Iniciar en paralelo | Confirma el inicio si no lo hiciste al aprobar. Deja abierta la terminal. | Reparte, revisa, prueba e integra en una rama local. Continúa con las tareas que se desbloquean. |
+
+**La aprobación del plan y la del lote tienen propósitos distintos.** La primera define lo que quieres construir. La segunda autoriza a las IA a editar los archivos que acabas de revisar. Puedes aprobar todas las especificaciones juntas. Un cambio de alcance invalida el permiso correspondiente. Si eliges solo una parte, ese lote sustituye el permiso anterior. [Detalles y requisitos de firma](docs/aprobacion.md).
+
+**Para SDD**, completa las decisiones de producto, tecnología y diseño visual. Define una prueba real en `TEST_CMD` de `init.config.sh` antes de aprobar. El paso 3 ofrece configurarla para los ejemplos de Web, Móvil, Escritorio y Rust. En proyectos personalizados configura tu propia suite. La plantilla admite normalmente tres plazas. Con cuatro cuentas, el paso 3 ofrece preparar cuatro si falta el perfil. Si ya existe, revisa `max_parallel` en `.claude/agent-team.md`. El perfil y la capacidad del equipo pueden seguir limitando el reparto.
+
+**Para Roblox SDD 25**, aprueba también el diseño del juego y prepara las herramientas con `harness setup`. Cada tarea Luau puede tener sus pruebas en `tests/luau/<tarea>.luau`. El coordinador conecta los casos al ejecutor y registra sus identificadores al integrar. Comprueba el informe TAP y la compilación. Las pruebas de Studio y multijugador que requieren a una persona quedan pendientes. No se publica el juego.
+
+### Ejemplo del reparto
+
+Si tu plan tiene cuatro tareas independientes para **inventario, interfaz, partida y guardado**, y las cuatro cuentas tienen suficiente cuota, cada una puede trabajar en su copia al mismo tiempo. Una quinta tarea que necesite inventario y partida espera a que las dos terminen. Si dos tareas necesitan el mismo archivo, avanzan por turnos.
+
+- La prioridad va de P0 a P3. Para decidir se usa la cuota restante más baja entre las ventanas del cliente. Si quedan 75 % por sesión y 22 % por semana, se usa 22 %. Un rol preferido puede inclinar la decisión cuando hay hasta diez puntos de diferencia.
+- Los borradores, revisiones y tareas pequeñas requieren al menos 15 % disponible. Para las demás se exige 30 % en P0/P1 y 60 % en P2/P3. Son mínimos de admisión, no una predicción de lo que gastará la tarea. Se vuelve a consultar antes del envío.
+- El límite es una llamada simultánea por cliente entre ejecuciones de `auto` que comparten el mismo directorio de estado. Las sesiones iniciadas por fuera pueden consumir cuota en paralelo. Se reducen las plazas si faltan CPU, RAM o disco. `--power eco` limita a una y `--power balanced` a dos.
+- Otra IA revisa la propuesta. Los cambios se prueban uno a uno sobre la última versión integrada. Se permite una corrección con nueva revisión si hay un rechazo explícito o fallan las pruebas. Estas llamadas también consumen cuota.
+- Si un cliente falla y se confirma cuota agotada sin cambios, la tarea vuelve al reparto. Si quedaron ediciones o el resultado es incierto, se conserva la copia y se requiere revisión. [Cómo se aíslan, comprueban e integran los cambios](docs/aislamiento.md).
+
+### Si prefieres escribir los comandos
+
+Desde una carpeta de confianza con el plan ya aplicado y las decisiones tomadas, ejecuta solo el paso que necesites. El asistente `harness auto` ofrece la misma ruta con explicaciones.
+
+```sh
+harness auto setup
+harness auto quota
+harness auto checkpoint
+harness auto plan --draft
+harness auto draft
+harness auto approve
+harness auto checkpoint
+harness auto plan
+harness auto run --workers 4
+```
+
+Si ya están los borradores, omite los dos comandos con `draft`. Para solicitar una vista previa legible por programas, añade `--json` a `quota`, `plan` o `status`. Los comandos de planificación y ejecución usan los scripts de tu proyecto. Los clientes y los scripts heredan los permisos de tu usuario. Las copias Git separan ediciones, pero no constituyen una barrera de seguridad. Usa solo proyectos de confianza y evita secretos o código que no puedas compartir.
+
+| Mientras trabaja | Resultado |
+| --- | --- |
+| `harness auto watch` | En otra terminal abierta en la misma carpeta, muestra tareas, cuotas observadas, recursos y avisos. Pulsa **p** para pausar, **s** para detener o **q** para cerrar el monitor externo. |
+| `harness auto priority inventario 0` | Da prioridad a la tarea en el próximo reparto. Sustituye `inventario` por un nombre del tablero. |
+| `harness auto pause` | Deja terminar las llamadas en curso y pausa antes de seguir. |
+| `harness auto stop` | Solicita detener los clientes activos. No deshace commits ni cancela lo ya consumido. |
+| `harness auto status` | Consulta el progreso guardado sin abrir las IA. |
+| `harness auto resume --wait 3600` | Retoma la sesión y permite esperar hasta una hora acumulada por cuota o recursos. No compra créditos. |
+| `harness auto recover inventario` | Muestra la copia conservada. Tras revisar cambios, procesos y cuota, añade `--reviewed` para liberar la reserva sin borrar la carpeta. |
+
+La ejecución admite `--rounds` (100 por defecto), `--timeout` (1 800 segundos por llamada), `--idle` (900 segundos sin salida) y `--wait` (0 por defecto). Si el cliente solo emite la respuesta final, ajusta `--idle` a la duración esperada. Una pausa controlada devuelve el código 3. Si vence la autorización, repite `harness auto setup`. Evita ejecutar a la vez `auto`, `team run` y `night --dispatch` sobre la misma carpeta.
+
+Al terminar, revisa los cambios con `git log -5 --oneline` y `git show --stat`. La rama de trabajo se queda en tu computadora. Tú decides cuándo publicar.
 
 ## Preparar tu equipo
 
@@ -115,7 +189,7 @@ Pulsa **Tab** para elegir una categoría, **↑ ↓** para moverte e **Intro** p
 | --- | --- |
 | Primeros pasos | Instalar requisitos, abrir proyectos o revisar el diagnóstico |
 | Proyecto y tareas | Elegir una tarea, consultar el plan o resolver bloqueos |
-| Agentes | Revisar clientes y preparar un reparto de trabajo |
+| Agentes | Pulsa A para repartir el trabajo, ver las cuotas y supervisar el lote |
 | Pruebas | Ejecutar una revisión rápida, una auditoría o una verificación completa |
 | Git y entrega | Revisar cambios, preparar una entrega o compilar el juego |
 | Consumo y cuotas | Consultar CPU, memoria, tokens, reservas y metas |
@@ -138,18 +212,18 @@ Dentro de una carpeta se elige su guía automáticamente. Fuera de un proyecto s
 ## Instalar en Linux, WSL2 y macOS
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.2.0/install.sh -o install-harness.sh
+curl -fsSL https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v4.0.0/install.sh -o install-harness.sh
 sh install-harness.sh
 export PATH="$HOME/.local/bin:$PATH"
 harness --version
 harness
 ```
 
-Si tu terminal no incluye `~/.local/bin`, guarda la línea `export` en `~/.bashrc` o `~/.zshrc`. El instalador selecciona Linux x86-64, macOS Intel o macOS Apple Silicon y comprueba el archivo con SHA-256. En macOS el binario se distribuye sin notarización de Apple. También puedes descargar los [ejecutables y sus sumas de verificación](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/tag/v3.2.0).
+Si tu terminal no incluye `~/.local/bin`, guarda la línea `export` en `~/.bashrc` o `~/.zshrc`. El instalador selecciona Linux x86-64, macOS Intel o macOS Apple Silicon y comprueba el archivo con SHA-256. En macOS el binario se distribuye sin notarización de Apple. También puedes descargar los [ejecutables y sus sumas de verificación](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/tag/v4.0.0).
 
 - Para actualizar el binario de usuario ejecuta `harness upgrade --apply`. Sin `--apply` solo muestra información. No hay actualizaciones automáticas.
-- Para fijar la versión, define `HARNESS_VERSION=v3.2.0` antes de ejecutar el instalador. `HARNESS_BIN_DIR` acepta una ruta absoluta alternativa. Para instalar sin conexión, coloca el binario y su `.sha256` en un directorio de confianza e indica la ruta en `HARNESS_OFFLINE_DIR`.
-- Para compilar desde el código fuente usa Rust estable reciente, 1.101 o posterior en Windows. Ejecuta `cargo install --git https://github.com/FranciscoCV2707/harness-sdd-cli.git --tag v3.2.0 --locked -j 2`.
+- Para fijar la versión, define `HARNESS_VERSION=v4.0.0` antes de ejecutar el instalador. `HARNESS_BIN_DIR` acepta una ruta absoluta alternativa. Para instalar sin conexión, coloca el binario y su `.sha256` en un directorio de confianza e indica la ruta en `HARNESS_OFFLINE_DIR`.
+- Para compilar desde el código fuente usa Rust estable reciente, 1.101 o posterior en Windows. Ejecuta `cargo install --git https://github.com/FranciscoCV2707/harness-sdd-cli.git --tag v4.0.0 --locked -j 2`.
 - En Linux y macOS prepara Git, Bash y Python 3.10 o posterior con tu gestor de paquetes. `harness deps` comprueba su disponibilidad y `harness deps --install --tools` prepara los binarios de Roblox en las plataformas admitidas por tu versión del juego.
 
 ## Crear o abrir un proyecto
@@ -338,10 +412,15 @@ python3 tests/home_pty.py target/debug/harness
 python3 tests/tui_pty.py target/debug/harness
 python3 tests/start_pty.py target/debug/harness
 python3 tests/supervision.py target/debug/harness
+python3 tests/batch_pty.py target/debug/harness ../harness-ssd-template ../roblox-sdd-harness
+python3 tests/drafts_pty.py target/debug/harness ../harness-ssd-template ../roblox-sdd-harness
+python3 tests/parallel_pty.py target/debug/harness ../harness-ssd-template
 python3 tests/contracts.py target/debug/harness ../harness-ssd-template ../roblox-sdd-harness
 python3 tests/package.py debug test-dist
 ```
 
-Las pruebas de pseudoterminal en Python se ejecutan en Linux o WSL. Las pruebas de contrato crean proyectos temporales y consultan los adaptadores reales. En Windows descargan las herramientas verificadas en una carpeta temporal, quitan Git y Python del PATH de prueba, instalan dos veces y comprueban una orden de prueba real de SDD y las herramientas de Roblox. También comprueban la supervisión de procesos, las decisiones de aprobación y el monitor con una cola de CI simulada. Las solicitudes a agentes y las instalaciones por WinGet se simulan sin credenciales ni compras. Estas pruebas no cubren una sesión real con cada proveedor, una instalación real de Visual Studio ni una partida dentro de Studio. La prueba del instalador cubre rutas con espacios, reinstalación y rechazo de descargas alteradas.
+Las pruebas de pseudoterminal en Python se ejecutan en Linux o WSL. La prueba de cuatro clientes usa una barrera para comprobar que las llamadas coinciden en el tiempo. Comprueba pausa y reanudación, cuatro revisiones con un cliente distinto del autor en cada tarea, cinco ejecuciones de la suite y un tablero completo. La prueba nativa de los cuatro supervisores corre en los tres sistemas. Para repetir además el recorrido completo de Roblox en Linux, con una caché local de herramientas ya instalada, usa `python3 tests/game_parallel_pty.py target/debug/harness ../roblox-sdd-harness /ruta/al/juego/.rbx`. Ejecuta la verificación del candidato y la del proyecto integrado.
+
+Las pruebas de contrato crean proyectos temporales y consultan los adaptadores reales. En Windows descargan las herramientas verificadas en una carpeta temporal, quitan Git y Python del PATH de prueba, instalan dos veces y comprueban una orden de prueba real de SDD y las herramientas de Roblox. También comprueban la supervisión de procesos, las decisiones de aprobación y el monitor con una cola de CI simulada. Las solicitudes a agentes y las instalaciones por WinGet se simulan sin credenciales ni compras. Estas pruebas no cubren una sesión real con cada proveedor, una instalación real de Visual Studio ni una partida dentro de Studio. La prueba del instalador cubre rutas con espacios, reinstalación y rechazo de descargas alteradas.
 
 La validación de esta versión usa [SDD fd8b8ac](https://github.com/AlexisSM377/harness-ssd-template/commit/fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7) y [Roblox 25.0.0 (89b6805)](https://github.com/FranciscoCV2707/roblox-sdd-harness/commit/89b680532f29594e38028488916d23a9746bc4af). La CI se ejecuta en repositorios públicos. Prueba Linux, Windows y macOS Apple Silicon. Para macOS Intel compila de forma cruzada y comprueba la arquitectura y la firma local. Consulta el [historial por versión](CHANGELOG.md).

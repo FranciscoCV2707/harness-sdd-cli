@@ -141,6 +141,14 @@ const FIRST_STEPS: &[Hint]=&[
 ];
 
 pub(crate) fn choose(heading: &str, labels: &[String], hints: &[Hint]) -> Result<Option<usize>> {
+    choose_from(heading, labels, hints, 0)
+}
+pub(crate) fn choose_from(
+    heading: &str,
+    labels: &[String],
+    hints: &[Hint],
+    initial: usize,
+) -> Result<Option<usize>> {
     ensure!(
         tty(),
         "Abre una terminal interactiva o proporciona los argumentos"
@@ -148,7 +156,7 @@ pub(crate) fn choose(heading: &str, labels: &[String], hints: &[Hint]) -> Result
     let mut terminal = ratatui::try_init()?;
     let result = (|| -> Result<Option<usize>> {
         execute!(io::stdout(), EnableMouseCapture)?;
-        let mut state = ListState::default().with_selected(Some(0));
+        let mut state = ListState::default().with_selected(Some(initial));
         let mut list_area = ratatui::layout::Rect::default();
         loop {
             terminal.draw(|f| {

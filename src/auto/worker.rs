@@ -99,6 +99,53 @@ impl Call {
             root: state::dir(p)?,
         })
     }
+    fn invoke(
+        &mut self,
+        p: &Project,
+    ) -> Result<(std::process::ExitStatus, tempfile::NamedTempFile)> {
+        let log = tempfile::NamedTempFile::new_in(&self.root)?;
+        let mut guard = crate::supervise::guard()?;
+        project::local(&mut guard);
+        for (k, v) in self.command.get_envs() {
+            if let Some(v) = v {
+                guard.env(k, v);
+            } else {
+                guard.env_remove(k);
+            }
+        }
+        guard
+            .current_dir(
+                self.command
+                    .get_current_dir()
+                    .context("Falta copia de trabajo")?,
+            )
+            .args([
+                self.timeout.to_string(),
+                "0".into(),
+                "0".into(),
+                "1024".into(),
+            ])
+            .arg(self.command.get_program())
+            .args(self.command.get_args())
+            .env("HARNESS_AUTO_OWNER", std::process::id().to_string())
+            .env("HARNESS_AUTO_IDLE", self.idle.to_string())
+            .env("HARNESS_AUTO_STOP", self.root.join("stop"))
+            .env("HARNESS_AUTO_OUTPUT", log.path())
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("CARGO_BUILD_JOBS", "1")
+            .env("CMAKE_BUILD_PARALLEL_LEVEL", "1")
+            .env("RUST_TEST_THREADS", "1")
+            .env("GOMAXPROCS", "1")
+            .env_remove("HARNESS_GO_USAGE_KEY")
+            .stdin(Stdio::null())
+            .stdout(log.as_file().try_clone()?)
+            .stderr(Stdio::null());
+        self.lease.begin(p, &self.id)?;
+        let result = guard.status();
+        self.lease.finish()?;
+        let exit = result.context("No se pudo abrir el supervisor del cliente")?;
+        Ok((exit, log))
+    }
     pub fn execute(mut self, p: &Project) -> Outcome {
         let result = (|| -> Result<Outcome> {
             ensure!(
@@ -115,47 +162,7 @@ impl Call {
                 .min(policy["expires"].as_u64().unwrap().saturating_sub(now))
                 as u32;
             ensure!(self.timeout >= 10, "Renueva la autorización en auto setup");
-            let mut log = tempfile::NamedTempFile::new_in(&self.root)?;
-            let mut guard = crate::supervise::guard()?;
-            project::local(&mut guard);
-            for (k, v) in self.command.get_envs() {
-                if let Some(v) = v {
-                    guard.env(k, v);
-                } else {
-                    guard.env_remove(k);
-                }
-            }
-            guard
-                .current_dir(
-                    self.command
-                        .get_current_dir()
-                        .context("Falta copia de trabajo")?,
-                )
-                .args([
-                    self.timeout.to_string(),
-                    "0".into(),
-                    "0".into(),
-                    "1024".into(),
-                ])
-                .arg(self.command.get_program())
-                .args(self.command.get_args())
-                .env("HARNESS_AUTO_OWNER", std::process::id().to_string())
-                .env("HARNESS_AUTO_IDLE", self.idle.to_string())
-                .env("HARNESS_AUTO_STOP", self.root.join("stop"))
-                .env("HARNESS_AUTO_OUTPUT", log.path())
-                .env("GIT_TERMINAL_PROMPT", "0")
-                .env("CARGO_BUILD_JOBS", "1")
-                .env("CMAKE_BUILD_PARALLEL_LEVEL", "1")
-                .env("RUST_TEST_THREADS", "1")
-                .env("GOMAXPROCS", "1")
-                .env_remove("HARNESS_GO_USAGE_KEY")
-                .stdin(Stdio::null())
-                .stdout(log.as_file().try_clone()?)
-                .stderr(Stdio::null());
-            self.lease.begin(p, &self.id)?;
-            let result = guard.status();
-            self.lease.finish()?;
-            let exit = result.context("No se pudo abrir el supervisor del cliente")?;
+            let (exit, mut log) = self.invoke(p)?;
             if !exit.success() {
                 let code = exit.code().unwrap_or(130);
                 if !matches!(code, 74 | 75 | 124 | 130)
@@ -195,4 +202,73 @@ impl Call {
         })();
         result.unwrap_or_else(|e| Outcome::Failed(e.to_string()))
     }
+}
+
+#[test]
+fn four_native_supervisors_and_account_locks() -> Result<()> {
+    // Never resolve a provider or a real account here, even on test failure.
+    const SCRIPT: &str = r#"
+from pathlib import Path
+import sys,time,os
+root=Path.cwd().parent
+assert not os.getenv("HARNESS_GO_USAGE_KEY")
+assert os.getenv("CARGO_BUILD_JOBS")=="1"
+(root/(sys.argv[1]+".ready")).touch()
+limit=time.monotonic()+20
+while len(list(root.glob("*.ready")))!=4:
+    assert time.monotonic()<limit, "missing concurrent workers"
+    time.sleep(.03)
+print("offline-"+sys.argv[1])
+"#;
+    let temp = tempfile::tempdir()?;
+    let p = Project {
+        root: temp.path().join("base"),
+        kind: Kind::Sdd,
+        power: None,
+    };
+    let mut launch = Vec::new();
+    for id in providers::IDS {
+        let dir = temp.path().join(format!("Tarea local {id}"));
+        fs::create_dir(&dir)?;
+        let lease = state::Lease::acquire_in(temp.path(), id)?;
+        assert!(state::Lease::acquire_in(temp.path(), id).is_err());
+        #[cfg(windows)]
+        let mut command =
+            Command::new(project::windows::python().context("Falta Python de Windows")?);
+        #[cfg(not(windows))]
+        let mut command = Command::new("python3");
+        command.args(["-I", "-c", SCRIPT, id]).current_dir(dir);
+        launch.push(Call {
+            command,
+            lease,
+            id: id.into(),
+            agent: id.into(),
+            reviewer: false,
+            valid_until: u64::MAX,
+            timeout: 40,
+            idle: 30,
+            root: temp.path().to_owned(),
+        });
+    }
+    let p = &p;
+    std::thread::scope(|scope| -> Result<()> {
+        let jobs = launch
+            .into_iter()
+            .map(|mut c| {
+                scope.spawn(move || -> Result<()> {
+                    let (exit, mut output) = c.invoke(p)?;
+                    ensure!(exit.success(), "Error al supervisar {} · {exit}", c.id);
+                    output.rewind()?;
+                    let mut msg = String::new();
+                    output.read_to_string(&mut msg)?;
+                    assert_eq!(msg.trim(), format!("offline-{}", c.id));
+                    c.lease.free()
+                })
+            })
+            .collect::<Vec<_>>();
+        for t in jobs {
+            t.join().unwrap()?;
+        }
+        Ok(())
+    })
 }

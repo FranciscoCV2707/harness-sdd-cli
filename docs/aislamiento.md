@@ -18,13 +18,19 @@ Revisa [cómo aprobar el lote](aprobacion.md) y usa `harness auto plan` para sab
 
 Los commits automáticos son locales y se crean con la identidad `Harness SDD`. Las operaciones internas de integración omiten los hooks de Git. El coordinador no hace `push`. Comprueba el resultado con `git log -5 --oneline` y `git show --stat` antes de publicar.
 
+## Pruebas independientes de Roblox
+
+Cada módulo `tests/luau/<tarea>.luau` devuelve una tabla con funciones sin argumentos `R1`, `R2` y las demás pruebas Luau de esa tarea. Cada función usa `assert` con un mensaje para comprobar el resultado y devuelve `true` solo si pasa. El coordinador añade las llamadas y las líneas del informe TAP al integrar, sobre el último commit probado. Si el identificador de la tarea es `run`, se reserva el nombre `auto-run.luau` para evitar confundirlo con el ejecutor.
+
+Se conserva el ejecutor original y se comprueba su plan TAP final. Si lo has personalizado y ya no termina con una línea como `print("1..1")`, revisa la integración manualmente o incluye expresamente `tests/luau/run.luau` en el plan. En ese caso el agente debe modificar el ejecutor y las tareas que lo compartan irán por turnos.
+
 ## Qué puede bloquear una integración
 
 | Aviso | Qué revisar |
 | --- | --- |
 | Cambios locales o rama distinta | Detén la ronda y revisa `git status`. Conserva tus ediciones antes de retomar el trabajo. |
 | Fuera de alcance | Especifica cada ruta relativa con `/`, incluidas las pruebas. No uses comodines. Revisa el plan y vuelve a aprobar si cambia el alcance. |
-| Archivo protegido | El tablero, las aprobaciones, la configuración del harness y las instrucciones de los clientes requieren revisión humana. En Roblox, si el plan permite cambiar `rbx.json`, solo se admite añadir los identificadores Luau de esa tarea a `tests`. |
+| Archivo protegido | El tablero, las aprobaciones, la configuración del harness y las instrucciones de los clientes requieren revisión humana. En Roblox, Harness registra los identificadores Luau de esa tarea en `rbx.json` y conecta los casos de `tests/luau/<tarea>.luau` al ejecutor de pruebas. La autorización muestra esos cambios. |
 | Archivo no válido | La automatización admite hasta 256 rutas, texto UTF-8 y 4 MiB por propuesta. Revisa manualmente eliminaciones, enlaces, ejecutables, binarios y posibles secretos. |
 | Sin pruebas en SDD | Define una suite real en `TEST_CMD` dentro de `init.config.sh` y comprueba que el harness confirma su ejecución. |
 | Verificación de Roblox incompleta | Prepara las herramientas del juego y ejecuta la verificación local. Se exige un informe nuevo en `build/tests.tap` con todos los casos registrados. Los criterios manuales requieren Roblox Studio. |
