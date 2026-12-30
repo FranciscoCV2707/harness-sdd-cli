@@ -96,8 +96,7 @@ pub fn hub(p: &Project) -> Result<i32> {
                     if !roadmap::ready(p) || (p.kind == Kind::Roblox && !roadmap::approved(p)) {
                         roadmap::wizard(p)?;
                     }
-                    roadmap::prepare_decisions(p)?;
-                    checkpoint(p)?;
+                    checkpoint(p, true)?;
                 }
                 3 | 6 | 8 => launch(
                     p,
@@ -110,7 +109,7 @@ pub fn hub(p: &Project) -> Result<i32> {
                 4 => {
                     let before = p.board()?;
                     if approve(p, &[])? == 0 && p.board()? != before {
-                        checkpoint(p)?;
+                        checkpoint(p, false)?;
                     }
                 }
                 5 => preview(&plan(p, false, 4, &readings(p)?, &s["work"])?.report),

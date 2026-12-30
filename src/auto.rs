@@ -2,6 +2,7 @@
 //! A recommendation never submits work. Only run/draft/resume start model turns.
 mod engine;
 mod panel;
+mod prepare;
 mod schedule;
 mod state;
 mod worker;
@@ -226,7 +227,7 @@ fn policy_check(p: &Project) -> Result<()> {
     }
     Ok(())
 }
-fn scope_files(p: &Project, id: &str, row: &Value, draft: bool) -> Result<Vec<String>> {
+pub(crate) fn scope_files(p: &Project, id: &str, row: &Value, draft: bool) -> Result<Vec<String>> {
     if draft {
         return Ok(["requirements", "design", "tasks", "traceability"]
             .map(|file| format!("specs/{id}/{file}.md"))
@@ -255,6 +256,9 @@ fn scope_files(p: &Project, id: &str, row: &Value, draft: bool) -> Result<Vec<St
             "rbx.json es exclusivo de Roblox"
         )
     }
+    if p.kind == Kind::Roblox {
+        trees::game_scope(&p.root, id, &mut files)?;
+    }
     trees::validate_scope(&files)?;
     Ok(files)
 }
@@ -267,6 +271,9 @@ fn plan(p: &Project, draft: bool, workers: usize, quotas: &Value, work: &Value) 
     policy_check(p)?;
     roadmap::ready_to_draft(p)?;
     let rows = p.board()?;
+    if !draft && p.kind == Kind::Sdd && rows.iter().any(|row| row["status"] == "spec_ready") {
+        ensure!(trees::test_configured(&p.root)?,"Configura TEST_CMD con una suite real en init.config.sh antes de pedir código. Abre harness auto y elige Preparar la base local");
+    }
     let snapshot = snapshot::fetch(p)?;
     ensure!(schedule::available(&snapshot,p.kind,&rows),"Hay trabajo o cobros sin conciliar en el coordinador original. Revisa harness team status y harness history");
     let cap = schedule::capacity(p.kind, &snapshot, p.power, workers);
@@ -429,13 +436,16 @@ fn approve(p: &Project, ids: &[String]) -> Result<i32> {
     roadmap::batch(p, ids)
 }
 
-fn checkpoint(p: &Project) -> Result<i32> {
+fn checkpoint(p: &Project, guide: bool) -> Result<i32> {
     let root = state::dir(p)?;
     let _lock = state::lock(&root.join("run.lock"))?;
     ensure!(
         state::load(p)?["work"].as_object().unwrap().is_empty(),
         "Hay copias pendientes. Revisa auto status"
     );
+    if guide {
+        prepare::guide(p)?;
+    }
     crate::checkpoint::save(p)
 }
 
@@ -447,7 +457,7 @@ pub fn run(p: &Project, opts: Options) -> Result<i32> {
             println!("{}", state::load(p)?);
             Ok(0)
         }
-        Some(Action::Checkpoint) => checkpoint(p),
+        Some(Action::Checkpoint) => checkpoint(p, false),
         Some(Action::Setup(o)) => setup(p, o).map(|_| 0),
         Some(Action::Quota { json }) => {
             let q = readings(p)?;

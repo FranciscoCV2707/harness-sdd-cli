@@ -61,6 +61,8 @@ jobs:
           python tests/contracts.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             python3 tests/batch_pty.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
+            python3 tests/drafts_pty.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
+            python3 tests/parallel_pty.py target/debug/harness "$RUNNER_TEMP/sdd"
           fi
       - run: cargo test --locked --all-targets
         if: success() || failure()

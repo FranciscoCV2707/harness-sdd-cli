@@ -16,7 +16,7 @@ pub fn test_failure(error: &anyhow::Error) -> bool {
     error.is::<Failed>()
 }
 
-fn test_configured(at: &Path) -> Result<bool> {
+pub(crate) fn test_configured(at: &Path) -> Result<bool> {
     let s = fs::read_to_string(at.join("init.config.sh"))?;
     Ok(s.lines()
         .filter_map(|line| line.trim().strip_prefix("TEST_CMD="))

@@ -29,7 +29,11 @@ pub fn fetch(p: &Project) -> Result<Value> {
         ensure!(v["schema"] == 1, "Versión de panel SDD desconocida");
     }
     #[cfg(target_os = "macos")]
-    let v = if p.kind == Kind::Roblox {
+    let v = if p.kind == Kind::Roblox
+        && v["resources"]["load_1m"].is_number()
+        && v["resources"]["cpu_pct"].is_null()
+        && v["resources"]["available_mib"].is_null()
+    {
         let mut reading = v;
         let r = &mut reading["resources"];
         // The Roblox panel reports only the load average on Darwin. Use the

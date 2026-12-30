@@ -20,6 +20,7 @@ pub struct Call {
     id: String,
     agent: String,
     reviewer: bool,
+    valid_until: u64,
     timeout: u32,
     idle: u32,
     root: std::path::PathBuf,
@@ -30,7 +31,7 @@ fn prompt(t: &Task, review: bool, fix: bool) -> String {
     } else if t.is_draft() {
         "SPEC DRAFT. Redacta los cuatro documentos de la tarea según AGENTS.md y sus plantillas. Conservar status: draft y la casilla sin marcar '- [ ] Aprobado por humano (fecha: ____-__-__)'. Incluye R1 y los demás requisitos, diseño, pasos y trazabilidad de las pruebas. No programes, no firmes, no cambies el tablero."
     } else if fix {
-        "REPAIR. El candidato no superó las pruebas del proyecto. Revisa la implementación y sus pruebas, corrige la causa dentro de los archivos autorizados. No desactives validaciones ni inventes resultados."
+        "REPAIR. El candidato requiere cambios tras una revisión o una prueba fallida. Revisa la implementación y sus pruebas, corrige la causa dentro de los archivos autorizados. No desactives validaciones ni inventes resultados."
     } else {
         "IMPLEMENT. Implementa esta única tarea ya autorizada. Sigue AGENTS.md, los requisitos y el diseño. Añade pruebas reales a los archivos autorizados. Actualiza traceability.md con una fila por requisito, por ejemplo | R1 | ruta/test.py::caso | HEAD | en SDD o | R1 | RBX-001-R1 | HEAD | en Roblox con el ID real de la tarea. La última columna debe decir literalmente HEAD. El coordinador controla estados, reservas, commits y pruebas. No escribas en feature_list.json ni progress ni marques aprobaciones."
     };
@@ -58,11 +59,15 @@ impl Call {
         );
         let lease = state::Lease::acquire(name)?;
         lease.free()?;
+        let mut message = prompt(t, review, fix);
+        if p.kind == Kind::Roblox && !t.is_draft() {
+            message.push_str("\nConsulta game.plan.json. En tests/luau/<slug>.luau devuelve una tabla de funciones sin parámetros R1, R2, etc. para los casos luau de esta tarea, con assert(condición, mensaje) sobre el resultado real y return true solo si pasa. Sin print. Conserva el resto de las pruebas, usa formato StyLua. Harness conectará este módulo y registrará sus IDs en rbx.json. No edites run.luau salvo que aparezca expresamente en los archivos autorizados.");
+        }
         let cmd = providers::worker(
             p,
             name,
             path,
-            &prompt(t, review, fix),
+            &message,
             policy["go_model"].as_str().unwrap_or(""),
         )?;
         let min = if review { schedule::FLOOR } else { t.cost() };
@@ -85,6 +90,10 @@ impl Call {
             id: t.id.clone(),
             agent: name.to_owned(),
             reviewer: review,
+            valid_until: q["expires"]
+                .as_u64()
+                .unwrap_or(u64::MAX)
+                .min(journal::now()? + 300),
             timeout: timeout as u32,
             idle: o.idle,
             root: state::dir(p)?,
@@ -96,6 +105,16 @@ impl Call {
                 !self.root.join("stop").exists() && !self.root.join("pause").exists(),
                 "Pausa antes de enviar"
             );
+            let policy = state::policy(p)?;
+            let now = journal::now()?;
+            ensure!(
+                now < self.valid_until,
+                "La lectura de cuota caducó antes del envío"
+            );
+            self.timeout = u64::from(self.timeout)
+                .min(policy["expires"].as_u64().unwrap().saturating_sub(now))
+                as u32;
+            ensure!(self.timeout >= 10, "Renueva la autorización en auto setup");
             let mut log = tempfile::NamedTempFile::new_in(&self.root)?;
             let mut guard = crate::supervise::guard()?;
             project::local(&mut guard);
@@ -165,8 +184,10 @@ impl Call {
             if self.reviewer {
                 if text.trim() == "HARNESS_REVIEW_OK" {
                     Ok(Outcome::Approved)
-                } else {
+                } else if text.trim() == "HARNESS_REVIEW_CHANGES" {
                     Ok(Outcome::Rejected)
+                } else {
+                    bail!("El revisor no emitió un veredicto válido")
                 }
             } else {
                 Ok(Outcome::Changed)

@@ -1,12 +1,15 @@
 //! Detached workers never publish their commits. Reconstruct an exact, bounded
 //! patch in a second worktree on top of the current clean tip, then fast-forward.
+mod luau;
 mod policy;
+pub(crate) use luau::scope as game_scope;
 #[cfg(test)]
 mod tests;
 mod verify;
 
 pub(crate) use policy::regular;
 pub use policy::validate_scope;
+pub(crate) use verify::test_configured;
 pub use verify::test_failure;
 
 use crate::project::{self, Kind, Project};
@@ -476,6 +479,9 @@ fn land(
             patch(&check, &idx, &current)? == reviewed,
             "La revisión ya no coincide con el candidato"
         );
+        if !draft && p.kind == Kind::Roblox {
+            luau::register(&check, allowed)?;
+        }
         let tree = query(&check, &["write-tree"])?;
         let message = if draft {
             "docs: preparar borradores para revisión humana"

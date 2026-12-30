@@ -63,7 +63,7 @@ fn optional(p: &Project, name: &str) -> Result<Option<String>> {
 // statuses, test evidence and task checklists are deliberately not inputs.
 fn context(p: &Project) -> Result<String> {
     ready_to_draft(p)?;
-    let mut inputs = json!({"schema":1,"project":p.description(),"plan":optional(p,FILE)?,"instructions":optional(p,"AGENTS.md")?});
+    let mut inputs = json!({"schema":2,"project":p.description(),"plan":optional(p,FILE)?,"instructions":optional(p,"AGENTS.md")?});
     if p.kind == Kind::Sdd {
         inputs["decisions"] = json!(review::decisions(p, false)?
             .iter()
@@ -408,7 +408,7 @@ pub fn batch(p: &Project, ids: &[String]) -> Result<i32> {
             "\nTarea · {}\n{}\nArchivos · {}\nDepende de · {}",
             i.slug,
             project::clean(i.row["description"].as_str().unwrap_or("")),
-            i.row["files_affected"],
+            json!(crate::auto::scope_files(p, &i.slug, &i.row, false)?),
             i.row["depends_on"]
         );
         for (name, doc) in DOCUMENTS.iter().zip(&i.docs) {
@@ -425,6 +425,9 @@ pub fn batch(p: &Project, ids: &[String]) -> Result<i32> {
             .collect::<Vec<_>>()
             .join(", ")
     );
+    if p.kind == Kind::Roblox {
+        println!("También autorizas que Harness registre solo los casos Luau del plan en rbx.json y conecte las pruebas en tests/luau/run.luau. Los casos de Studio requieren tu intervención.");
+    }
     println!("Tu decisión aprueba cada especificación mostrada y permite delegar esas tareas en clientes externos al iniciar la ejecución. Reemplaza el permiso anterior. Los requisitos en draft pasan a approved y se marca su casilla con la fecha que escribas. Las decisiones previas se conservan.");
     println!("Al confirmar se ejecutarán los controles locales de este proyecto. Las dependencias deben completarse antes de iniciar cada tarea. En este paso no se abre ninguna IA.");
     let reply=review::ask(&format!("Escribe AUTORIZAR {short} AAAA-MM-DD con la fecha real si aceptas cada documento y confías en el proyecto. Intro cancela."))?;
