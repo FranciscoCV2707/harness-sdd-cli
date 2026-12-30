@@ -273,7 +273,7 @@ fn origin(kind: Kind) -> (&'static str, &'static str) {
         ),
         Kind::Roblox => (
             "https://github.com/FranciscoCV2707/roblox-sdd-harness.git",
-            "6fcfc280183e8b8ddec804df68c3dfd788604fc9",
+            "961e9d0aece4caeed28ea4bb9c7329408ace2ca2",
         ),
     }
 }
@@ -364,6 +364,10 @@ pub fn new(base: &Path, kind: Option<Kind>, opts: New, power: Option<Power>) -> 
         println!("Se descargará y ejecutará la plantilla {url} en {rev}");
     }
     if !opts.yes && !install::confirm("¿Instalar en esa carpeta?")? {
+        return Ok(0);
+    }
+    #[cfg(windows)]
+    if !crate::deps::prepare()? {
         return Ok(0);
     }
     let tmp;

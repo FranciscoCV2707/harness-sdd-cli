@@ -13,7 +13,14 @@ pub fn fetch(p: &Project) -> Result<Value> {
         Kind::Sdd => "status",
         Kind::Roblox => "panel",
     };
-    let v = query(p.command().args([op, "--json"]), 15)?;
+    #[cfg(windows)]
+    let start = cpu_times();
+    let timeout = if cfg!(windows) && p.kind == Kind::Sdd {
+        60
+    } else {
+        15
+    };
+    let v = query(p.command().args([op, "--json"]), timeout)?;
     ensure!(
         v["tasks"].is_array() && v["resources"].is_object(),
         "Panel incompatible"
@@ -21,7 +28,39 @@ pub fn fetch(p: &Project) -> Result<Value> {
     if p.kind == Kind::Sdd {
         ensure!(v["schema"] == 1, "Versión de panel SDD desconocida");
     }
+    #[cfg(windows)]
+    if p.kind == Kind::Sdd {
+        let mut v = v;
+        let r = &mut v["resources"];
+        if let Some(((idle0, total0), (idle, total))) = start.zip(cpu_times()) {
+            if total > total0 && idle >= idle0 && idle - idle0 <= total - total0 {
+                let pct = 100.0 * (1. - (idle - idle0) as f64 / (total - total0) as f64);
+                r["cpu_pct"] = serde_json::json!((pct * 10.).round() / 10.);
+            }
+        }
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut mem = MEMORYSTATUSEX {
+            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: writable, initialized structure of the size expected by Win32.
+        if unsafe { GlobalMemoryStatusEx(&mut mem) } != 0 {
+            r["ram_available_mib"] = serde_json::json!(mem.ullAvailPhys / (1024 * 1024));
+        }
+        return Ok(v);
+    }
     Ok(v)
+}
+
+#[cfg(windows)]
+fn cpu_times() -> Option<(u64, u64)> {
+    use windows_sys::Win32::{Foundation::FILETIME, System::Threading::GetSystemTimes};
+    let count =
+        |time: FILETIME| (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime);
+    let (mut idle, mut kernel, mut user) = Default::default();
+    // SAFETY: distinct, live FILETIME outputs. Kernel time includes idle time.
+    let ok = unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) };
+    (ok != 0).then(|| (count(idle), count(kernel) + count(user)))
 }
 
 /// Read one bounded JSON response. Never inherit stdin from the terminal.
@@ -78,9 +117,13 @@ pub fn lines(v: &Value, kind: Kind) -> Vec<String> {
     match kind {
         Kind::Sdd => {
             out.push(format!(
-                "CPU {} · carga 1m {} · RAM libre {} MiB",
+                "CPU {} · {} · RAM libre {} MiB",
                 field(&r["cpu_count"]),
-                field(&r["load_1m"]),
+                if r["cpu_pct"].is_number() {
+                    format!("uso {}%", field(&r["cpu_pct"]))
+                } else {
+                    format!("carga 1m {}", field(&r["load_1m"]))
+                },
                 field(&r["ram_available_mib"])
             ));
             out.push(format!(

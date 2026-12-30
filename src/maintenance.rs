@@ -1,4 +1,4 @@
-use crate::project::{execute, local, Kind, Project};
+use crate::project::{execute, local, native, shell, Kind, Project};
 use crate::team::id;
 use anyhow::{ensure, Context, Result};
 use serde_json::json;
@@ -29,8 +29,8 @@ pub fn update(project: &Project, source: &Path, apply: bool) -> Result<i32> {
             let mut cmd = Command::new("git");
             local(&mut cmd)
                 .args(["diff", "--no-index", "--no-ext-diff", "--stat", "--"])
-                .arg(project.root.join(name))
-                .arg(source.join(name));
+                .arg(native(&project.root.join(name)))
+                .arg(native(&source.join(name)));
             match execute(&mut cmd)? {
                 0 => {}
                 1 => differences = true,
@@ -59,14 +59,14 @@ pub fn update(project: &Project, source: &Path, apply: bool) -> Result<i32> {
             "Guarda tus cambios antes de actualizar"
         );
     }
-    let mut cmd = Command::new("bash");
+    let mut cmd = shell();
     local(&mut cmd)
-        .current_dir(source)
+        .current_dir(native(&source))
         .args(["apply-template.sh", "--upgrade"]);
     if !apply {
         cmd.arg("--dry-run");
     }
-    cmd.arg(&project.root);
+    cmd.arg(native(&project.root));
     execute(&mut cmd)
 }
 

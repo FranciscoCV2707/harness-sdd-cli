@@ -1,4 +1,4 @@
-use crate::project::{execute, local, Kind, Project};
+use crate::project::{execute, local, native, shell, Kind, Project};
 use anyhow::{bail, ensure, Context, Result};
 use clap::Args;
 use std::fs;
@@ -93,9 +93,10 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
         Kind::Roblox => {
             ensure!(!dst.try_exists()?, "Roblox necesita un directorio nuevo");
             cmd = Project::find(&src, Some(kind))?.command();
-            cmd.arg("new").arg(&dst);
+            cmd.arg("new").arg(native(&dst));
             if let Some(plan) = &opt.plan {
-                cmd.arg("--plan").arg(base.join(plan).canonicalize()?);
+                cmd.arg("--plan")
+                    .arg(native(&base.join(plan).canonicalize()?));
             } else {
                 cmd.arg("--name").arg(name);
             }
@@ -121,12 +122,14 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
                     "El destino está dentro de un repositorio. Elige su raíz u otra carpeta"
                 );
             }
-            cmd = Command::new("bash");
-            local(&mut cmd).current_dir(&src).arg("apply-template.sh");
+            cmd = shell();
+            local(&mut cmd)
+                .current_dir(native(&src))
+                .arg("apply-template.sh");
             if !opt.yes {
                 cmd.arg("--preguntar");
             }
-            cmd.arg(&dst).arg(name);
+            cmd.arg(native(&dst)).arg(name);
         }
     }
     println!("{} · {} → {}", kind.label(), src.display(), dst.display());
@@ -136,7 +139,9 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
     println!(
         "Orden: {:?} {:?}",
         cmd.get_program(),
-        cmd.get_args().collect::<Vec<_>>()
+        cmd.get_args()
+            .skip_while(|arg| kind == Kind::Sdd && *arg != "apply-template.sh")
+            .collect::<Vec<_>>()
     );
     if opt.dry_run || (!opt.yes && !confirm("¿Instalar desde esta copia de confianza?")?) {
         return Ok(0);
@@ -145,7 +150,7 @@ pub fn run(base: &Path, requested: Option<Kind>, opt: &Install) -> Result<i32> {
         fs::create_dir_all(&dst)?;
         let mut git = Command::new("git");
         local(&mut git)
-            .current_dir(&dst)
+            .current_dir(native(&dst))
             .args(["init", "-b", "main"]);
         let code = execute(&mut git)?;
         if code != 0 {

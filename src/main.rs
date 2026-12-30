@@ -1,3 +1,4 @@
+mod deps;
 mod factory;
 mod herdr;
 mod home;
@@ -30,7 +31,13 @@ use std::path::PathBuf;
 #[command(
     name = "harness",
     version,
-    about = "Harness SDD y Roblox SDD en tu terminal"
+    about = "Harness SDD y Roblox SDD en tu terminal",
+    before_help = "¿Primera vez?
+  1. harness deps --install   · Revisa tu equipo y prepara Windows
+  2. harness new              · Elige un tipo de proyecto
+  3. harness                  · Abre el panel en tu carpeta
+
+Usa harness guia para explorar por categoría o harness guia pruebas para ver ejemplos."
 )]
 struct Cli {
     /// Carpeta del proyecto o de trabajo
@@ -48,6 +55,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Verificar el equipo o preparar Git, Bash y Python en Windows
+    Deps(deps::Options),
     /// Elegir entre proyectos recientes, nuevo proyecto e importación
     Home,
     /// Crear un proyecto desde plantillas verificadas o un clon propio
@@ -248,6 +257,7 @@ fn app(cli: Cli) -> Result<i32> {
         return overview::fleet(&cli.project);
     }
     match cli.command {
+        Some(Action::Deps(opts)) => return deps::run(&cli.project, cli.kind, opts),
         Some(Action::Home) => return home::home(&cli.project, cli.power),
         Some(Action::New(opts)) => return home::new(&cli.project, cli.kind, opts, cli.power),
         Some(Action::Open { path, all }) => return home::open(&cli.project, path, all, cli.power),
@@ -313,6 +323,7 @@ fn app(cli: Cli) -> Result<i32> {
             return p.run(&["status"]);
         }
         Action::Home
+        | Action::Deps(_)
         | Action::New(_)
         | Action::Open { .. }
         | Action::Upgrade { .. }
@@ -364,6 +375,18 @@ fn app(cli: Cli) -> Result<i32> {
         }
         Action::Resources => {
             return match p.kind {
+                #[cfg(windows)]
+                Kind::Sdd => {
+                    let panel = snapshot::fetch(&p)?;
+                    let mut resources = panel["resources"].clone();
+                    let capacity = routing::resources(p.kind, &panel);
+                    for key in ["slots", "jobs", "ready", "reasons"] {
+                        resources[key] = capacity[key].clone();
+                    }
+                    println!("{resources}");
+                    Ok(0)
+                }
+                #[cfg(not(windows))]
                 Kind::Sdd => p.run(&["resources", "--json"]),
                 Kind::Roblox => p.run(&["perf", "status"]),
             }
@@ -531,7 +554,13 @@ fn app(cli: Cli) -> Result<i32> {
 }
 
 fn main() {
-    let code = match app(Cli::parse()) {
+    let cli = Cli::parse();
+    #[cfg(windows)]
+    if let Err(err) = deps::activate() {
+        eprintln!("harness: {err:#}");
+        std::process::exit(1);
+    }
+    let code = match app(cli) {
         Ok(n) => n,
         Err(e) => {
             eprintln!("harness: {e:#}");

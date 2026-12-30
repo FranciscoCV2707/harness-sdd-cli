@@ -6,6 +6,32 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+#[cfg(windows)]
+#[path = "win_sdd.rs"]
+pub mod windows;
+
+pub fn shell() -> Command {
+    #[cfg(windows)]
+    {
+        windows::shell()
+    }
+    #[cfg(not(windows))]
+    {
+        Command::new("bash")
+    }
+}
+
+pub fn native(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        windows::native(path)
+    }
+    #[cfg(not(windows))]
+    {
+        path.to_owned()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Kind {
     Sdd,
@@ -107,12 +133,15 @@ impl Project {
     pub fn command(&self) -> Command {
         let mut cmd = match self.kind {
             Kind::Sdd => {
-                let mut cmd = Command::new("bash");
+                let mut cmd = shell();
                 cmd.arg("scripts/harness");
                 cmd
             }
             Kind::Roblox => {
-                let mut cmd = Command::new(if cfg!(windows) { "python" } else { "python3" });
+                #[cfg(windows)]
+                let mut cmd = Command::new(windows::python().unwrap_or_default());
+                #[cfg(not(windows))]
+                let mut cmd = Command::new("python3");
                 cmd.args(["-X", "utf8", "harness.py"]);
                 cmd
             }
@@ -128,7 +157,7 @@ impl Project {
                 }
             }
         }
-        local(&mut cmd).current_dir(&self.root);
+        local(&mut cmd).current_dir(native(&self.root));
         cmd
     }
 
@@ -183,6 +212,11 @@ pub fn local(cmd: &mut Command) -> &mut Command {
 }
 
 pub fn execute(cmd: &mut Command) -> Result<i32> {
+    #[cfg(windows)]
+    ensure!(
+        !cmd.get_program().is_empty(),
+        "Faltan herramientas de Windows. Ejecuta harness deps --install"
+    );
     let status = cmd.status().with_context(|| {
         format!(
             "No se pudo iniciar {:?}. Comprueba el PATH y los requisitos",

@@ -52,9 +52,11 @@ pub fn resources(kind: Kind, snapshot: &Value) -> Value {
     };
     let cores = cores.unwrap_or(0);
     let cpu = match kind {
-        Kind::Sdd => r["load_1m"]
-            .as_f64()
-            .map(|load| 100. * load / cores.max(1) as f64),
+        Kind::Sdd => r["cpu_pct"].as_f64().or_else(|| {
+            r["load_1m"]
+                .as_f64()
+                .map(|load| 100. * load / cores.max(1) as f64)
+        }),
         Kind::Roblox => r["cpu_pct"].as_f64(),
     }
     .unwrap_or(-1.);
