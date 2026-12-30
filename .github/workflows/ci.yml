@@ -43,6 +43,7 @@ jobs:
         run: |
           python3 tests/home_pty.py target/debug/harness
           python3 tests/tui_pty.py target/debug/harness
+          python3 tests/start_pty.py target/debug/harness
       - name: Check public adapters at audited revisions
         shell: bash
         run: |
@@ -53,7 +54,7 @@ jobs:
             git -c core.autocrlf=false -C "$RUNNER_TEMP/$1" checkout --detach "$3"
           }
           checkout_ref sdd AlexisSM377/harness-ssd-template fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7
-          checkout_ref roblox FranciscoCV2707/roblox-sdd-harness 961e9d0aece4caeed28ea4bb9c7329408ace2ca2
+          checkout_ref roblox FranciscoCV2707/roblox-sdd-harness 89b680532f29594e38028488916d23a9746bc4af
           if [[ "$RUNNER_OS" == "Linux" || "$RUNNER_OS" == "Windows" ]]; then export TEST_BOOTSTRAP=1; fi
           python tests/supervision.py target/debug/harness
           if [[ "$RUNNER_OS" == "Windows" ]]; then python tests/win_supervision.py target/debug/harness "$RUNNER_TEMP/sdd"; fi

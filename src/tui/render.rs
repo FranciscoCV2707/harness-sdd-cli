@@ -225,6 +225,7 @@ impl Desk {
                     &[("Tab", "acciones"), ("r", "actualizar"), ("i", "avisos")]
                 }
                 Mode::Tasks => &[
+                    ("P", "asistente"),
                     ("Tab", "acciones"),
                     ("↑↓", "tarea"),
                     ("b", "encargo"),
@@ -411,7 +412,7 @@ impl Desk {
             list(frame, left, &heading, items, self.selection(), blue);
         if empty {
             let hint = match self.mode {
-                Mode::Tasks => "Tab  Explorar acciones",
+                Mode::Tasks => "P  Asistente   Tab  Acciones",
                 Mode::Inbox => "Sin avisos",
                 Mode::Sessions => "+  Nueva terminal",
                 _ => "Sin resultados",

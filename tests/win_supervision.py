@@ -29,8 +29,14 @@ def exercise(binary, template, home):
         data = run(binary, "team", "declare", client, "5")
         assert f"{label} · cuota incluida" in data, data
     panel = json.loads(run(binary, "snapshot"))
+    assert panel["resources"]["cpu_count"] > 0, panel["resources"]
     for client in ("codex", "claude", "agy", "opencode"):
         assert panel["subscriptions"][client]["declared"] == "incluida", panel
+    quota = home / ".local/state/harness/subscriptions/codex.json"
+    shared = home / "shared.json"
+    os.link(quota, shared)
+    assert "codex · cuota sin verificar" in run(binary, "team", "quota")
+    shared.unlink()
     run(binary, "team", "declare", "codex", "5", "--exhausted")
     assert "codex · cuota agotada" in run(binary, "team", "quota")
     print("Windows private quota records OK", flush=True)
@@ -84,7 +90,29 @@ python3 -I lib/harness/supervisor.py forecast .
     (out / "compiled/file.txt").write_bytes(b"modified")
     blocked = run(binary, "artifacts", "--builds", "--older-hours", "0", "--apply")
     assert (out / "compiled/file.txt").exists() and "se conserva" in blocked, blocked
+    run(binary, "run", "--", "bash", "collect.sh")
+    other, = (p for p in scenario.parent.glob("run.*") if p != scenario)
+    data = run(binary, "artifacts", "--builds", "--older-hours", "0", "--apply")
+    assert not (other / "output/compiled").exists() and (out / "compiled").exists(), data
     print("Output inventory, forecast, busy files and post-seal changes OK", flush=True)
+
+    reports = project / ".agent-team/hooks.local/informes"
+    reports.mkdir(parents=True)
+    xml = b'<testsuite tests="1"><testcase name="sample"/></testsuite>'
+    (reports / "a.xml").write_bytes(xml)
+    (reports / "b.xml").write_bytes(xml)
+    (project / "report.sh").write_bytes(b"""set -eu
+folder="$PWD/.agent-team/hooks.local/informes"
+export HARNESS_TEST_REPORT="$folder/merged.xml"
+python3 -I lib/harness/reports.py merge-junit "$folder/a.xml" "$folder/b.xml"
+[[ $(python3 -I lib/harness/reports.py junit "$HARNESS_TEST_REPORT") == 2 ]]
+HARNESS_GUARD_HOOK_OUTPUT=1 python3 -I lib/harness/supervisor.py --hook "$PWD/.agent-team" true
+""")
+    run(binary, "run", "--", "bash", "report.sh")
+    (reports / "large.log").write_bytes(b"x" * 1048576)
+    run(binary, "run", "--", "python3", "-I", "lib/harness/supervisor.py",
+        "--hook", ".agent-team", HARNESS_GUARD_HOOK_OUTPUT="1", code=75)
+    print("JUnit validation and cumulative hook limit OK", flush=True)
 
     run("git", "add", "tree.py")
     run("git", "-c", "user.name=Local", "-c", "user.email=ci@example.test",
@@ -103,6 +131,10 @@ python3 -I lib/harness/supervisor.py forecast .
     assert "green" in result, result
     event = project / ".git/harness-monitor" / sha / "event.json"
     assert json.loads(event.read_text())["sha"] == sha
+    import msvcrt
+    with (event.parent.parent / "monitor.lock").open("r+b") as slot:
+        msvcrt.locking(slot.fileno(), msvcrt.LK_NBLCK, 1)
+        run(binary, "monitor", PATH=fake, code=1)
     print("Read-only CI queue and SHA check OK", flush=True)
 
 

@@ -9,10 +9,10 @@ pub(super) const TOPICS: &[Topic] = &[
     Topic {
         name: "Primeros pasos",
         steps: &[
-            "Pulsa Tab, elige Primeros pasos con ↑↓ y pulsa Intro.",
-            "Elige Revisar requisitos. Lee la ficha, pulsa Intro y confirma con s.",
-            "Si falta algo, vuelve con Intro y elige Instalar requisitos. Revisa las descargas antes de aceptarlas.",
-            "Usa Espacio para ver tus tareas. Esc retrocede, y q sale del panel.",
+            "Pulsa P y confirma con s. Elige Planear con IA o Practicar sin IA.",
+            "Cuenta tu idea. Pide «Guarda el plan» y sal de la IA. Revisa el plan antes de aplicarlo.",
+            "En Trabajar en una tarea define sus requisitos. Usa Revisar especificación y después vuelve a la tarea para programar.",
+            "Elige Verificar resultado para probar. Tab abre las categorías, Esc vuelve y q sale.",
         ],
     },
     Topic {

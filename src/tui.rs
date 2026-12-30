@@ -230,6 +230,14 @@ impl Desk {
         let key = match req {
             Request::Live(_) => 'l',
             Request::Cli(args) => match args[0].as_str() {
+                "start" => {
+                    return self
+                        .current()
+                        .commands
+                        .iter()
+                        .copied()
+                        .find(|e| matches!(e.action, Action::Cli(&["start"])))
+                }
                 "brief" => 'b',
                 "handoff" => 'R',
                 "roles" if args.get(1).is_some_and(|s| s != "list") => 'e',
@@ -450,6 +458,10 @@ impl Desk {
             '+' if self.mode == Mode::Sessions => self.form(Input::Shell),
             'G' => self.form(Input::Goal),
             'e' => self.form(Input::Role),
+            'P' => {
+                self.scroll = 0;
+                self.confirm = Some(Request::Cli(owned(&["start"])));
+            }
             'b' => self.task("brief"),
             'R' => self.task("handoff"),
             '?' => self.descend(Mode::Help),
@@ -1019,7 +1031,9 @@ mod tests {
         let mut desk = Desk::new(&[p], false, Target::default());
         let key = |code| KeyEvent::new(code, KeyModifiers::NONE);
         let home = screen(&mut desk, 80, 24)?;
-        assert!(home.contains("Revisar requisitos"));
+        assert!(home.contains("Pulsa P"));
+        desk.shortcut('P');
+        assert_eq!(desk.confirm.take().unwrap().label(), "harness start");
         desk.key(key(KeyCode::Tab));
         assert_eq!(desk.mode, Mode::Categories);
         let categories = screen(&mut desk, 80, 24)?;
@@ -1033,7 +1047,7 @@ mod tests {
         assert!(desk.confirm.is_none());
         desk.key(key(KeyCode::F(1)));
         assert_eq!(desk.mode, Mode::Help);
-        assert!(screen(&mut desk, 80, 24)?.contains("Pulsa Tab"));
+        assert!(screen(&mut desk, 80, 24)?.contains("Pulsa P"));
         desk.key(key(KeyCode::Esc));
         assert_eq!(desk.choice, 1);
         assert_eq!(desk.mode, Mode::Actions);
@@ -1114,7 +1128,12 @@ mod tests {
         screen(&mut desk, 54, 13)?;
         desk.mouse(click(desk.hit.list));
         assert_eq!(desk.mode, Mode::Actions);
-        desk.select(2);
+        desk.select(
+            desk.matches()
+                .iter()
+                .position(|item| item.action == Action::Cli(&["deps", "--install"]))
+                .unwrap(),
+        );
         let small = screen(&mut desk, 54, 13)?;
         assert!(desk.limit > 0 && small.contains("Re/Av Pág"));
         for _ in 0..100 {

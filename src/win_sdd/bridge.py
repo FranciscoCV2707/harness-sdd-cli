@@ -163,21 +163,22 @@ def target(command):
     if command[0] == "bash":
         return [BASH, "--noprofile", "--norc", *command[1:]]
     if command[0] == "python3":
-        args = command[1:]
-        if args[:1] == ["-I"]:
-            args = args[1:]
-        return [sys.executable, "-I", "-X", "utf8", str(HERE / "bridge.py"), *args]
+        return [BASH, "--noprofile", "--norc", "-c", 'exec python3 "$@"',
+                "supervisor", *command[1:]]
     if command[0] == "true":
         return [BASH, "--noprofile", "--norc", "-c", "true"]
     return command
 
 
 def supervisor(path):
-    from files import install, allocated, hook_size
-    artifacts = install(load(path.with_name("artifacts.py"), "artifacts", adapt=portable_import))
-    module = load(path, "supervisor")
+    from files import install, allocated
+    install(load(path.with_name("artifacts.py"), "artifacts", adapt=portable_import))
+    # Preserve the validation and diagnostic messages of the upstream hook
+    # monitor. Windows reports logical sizes rather than POSIX disk blocks.
+    module = load(path, "supervisor",
+                  adapt=lambda source: source.replace("info.st_blocks * 512", "info.st_size")
+                  .replace("owned(patch).st_blocks * 512", "owned(patch).st_size"))
     module.allocated = lambda p: allocated(p, set(), set())
-    module.HookMonitor.usage = hook_size
     args = sys.argv[1:]
     if args[0] == "forecast":
         require(len(args) in (1, 2), "Previsión no válida")
@@ -194,6 +195,8 @@ def supervisor(path):
         sys.exit(run(target(args[1:])))
     os.environ["HARNESS_RUN_DIR"] = str(native(os.environ["HARNESS_RUN_DIR"]))
     os.environ["TMPDIR"] = os.environ["HARNESS_CLI_TEMP"]
+    caches = os.getenv("HARNESS_GUARD_CACHES", "").splitlines()
+    os.environ["HARNESS_GUARD_CACHES"] = "\n".join(str(native(p)) for p in caches if p)
     monitor = module.Monitor(args)
     command = target(args)
     env = dict(os.environ, HARNESS_SUPERVISED="1")

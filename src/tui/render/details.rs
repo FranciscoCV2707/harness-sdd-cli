@@ -108,7 +108,7 @@ impl Card {
                 Some("review" | "needs_review") => {
                     "Revisa las pruebas. En modo en vivo, v muestra las diferencias de Git."
                 }
-                _ => "Pulsa b para preparar el encargo. Podrás revisarlo antes de compartirlo.",
+                _ => "Pulsa P para continuar con una IA o b para leer el encargo.",
             };
             self.section("Siguiente paso", tip);
         } else {
@@ -121,7 +121,7 @@ impl Card {
             });
             self.section(
                 "Para empezar",
-                "Pulsa Tab, abre Primeros pasos y elige Revisar requisitos.",
+                "Pulsa P y confirma con s para planear con una IA o practicar con un ejemplo.",
             );
             self.section("Cuando añadas tareas", "Pulsa r para leer feature_list.json. Elige una tarea con ↑↓ para ver sus instrucciones.");
         }

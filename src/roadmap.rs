@@ -1,7 +1,9 @@
 //! The agent writes one proposal. The user can inspect it without executing
 //! any project code. Applying a proposal is distinct from approving a game.
 mod read;
+mod review;
 mod roblox;
+pub use review::review;
 
 use crate::{
     install, journal,
@@ -11,7 +13,12 @@ use anyhow::{ensure, Context, Result};
 use clap::Args;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeSet, fs, io::Write};
+use std::{
+    collections::BTreeSet,
+    fmt::Write as _,
+    fs,
+    io::{self, Write},
+};
 
 const FILE: &str = "PLAN.harness.json";
 const BOARD: &str = "feature_list.json";
@@ -52,7 +59,7 @@ pub fn instructions(p: &Project) -> String {
     } else {
         "Las tareas nuevas pueden depender de otras del plan o del tablero. Conserva cualquier tarea anterior sin cambios. No escribas en feature_list.json."
     };
-    format!("Guarda únicamente {FILE} en la raíz del proyecto como JSON UTF-8, sin Markdown. Usa de 1 a 500 tareas. Cada slug debe tener de 2 a 51 caracteres, empezar con letra y usar solo a-z, 0-9 y guiones. Cada goal, accept y test debe ser concreto y tener de 12 a 500 caracteres. Define archivos relativos y dependencias sin ciclos. No ejecutes pruebas, comandos de aprobación, compras ni implementaciones. {extra} Ejemplo de formato, reemplaza el contenido con el plan acordado: {}",template(p.kind))
+    format!("Guarda únicamente {FILE} en la raíz del proyecto como JSON UTF-8, sin Markdown. Usa de 1 a 500 tareas. Cada slug debe tener de 2 a 51 caracteres, empezar con letra y usar solo a-z, 0-9 y guiones. Cada goal, accept y test debe ser concreto y tener de 12 a 500 caracteres. Define archivos relativos y dependencias sin ciclos. No ejecutes pruebas, comandos de aprobación, compras ni implementaciones. {extra} Ejemplo de formato, reemplaza el contenido con el plan acordado · {}",template(p.kind))
 }
 
 fn hash(data: &[u8]) -> String {
@@ -166,82 +173,114 @@ impl Preview {
         })
     }
 
-    fn show(&self, p: &Project) {
-        println!(
+    fn show(&self, p: &Project) -> String {
+        let mut text = String::new();
+        macro_rules! line { ($($arg:tt)*) => { writeln!(text,$($arg)*).unwrap() }; }
+        line!(
             "{} · {} · {} tareas nuevas",
             self.plan["name"].as_str().unwrap(),
             p.kind.label(),
             self.added.len()
         );
-        for key in [
-            "genre",
-            "vision",
-            "audience",
-            "loop",
-            "rules",
-            "controls",
-            "multiplayer",
-            "persistence",
-            "art",
-            "performance",
-            "scope",
-            "completion",
-            "risks",
+        for (key, label) in [
+            ("genre", "Género"),
+            ("vision", "Idea"),
+            ("audience", "Público"),
+            ("loop", "Ciclo de juego"),
+            ("rules", "Reglas"),
+            ("controls", "Controles"),
+            ("multiplayer", "Jugadores"),
+            ("persistence", "Guardado"),
+            ("art", "Estilo visual"),
+            ("performance", "Rendimiento"),
+            ("scope", "Alcance"),
+            ("completion", "Entrega"),
+            ("risks", "Riesgos"),
         ] {
             if let Some(value) = self.plan[key].as_str() {
-                println!("  {key} · {value}");
+                line!("  {label} · {value}");
             }
         }
+        let list = |values: &Value| {
+            let values = values.as_array().unwrap();
+            if values.is_empty() {
+                return "ninguna".to_string();
+            }
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
         for f in self.plan["features"].as_array().unwrap() {
             let label = if self.added.iter().any(|v| v["name"] == f["slug"]) {
                 "Nueva"
             } else {
                 "Conservada"
             };
-            println!(
+            line!(
                 "\n{label} · {} · {}",
                 f["slug"].as_str().unwrap(),
                 f["goal"].as_str().unwrap()
             );
-            println!(
-                "  Archivos {} · Dependencias {}",
-                f["files"], f["depends_on"]
+            line!(
+                "  Archivos · {}\n  Dependencias · {}",
+                list(&f["files"]),
+                list(&f["depends_on"])
             );
             for case in f["criteria"].as_array().unwrap() {
-                println!(
-                    "  Aceptación · {}\n  Prueba · {}",
+                let test = match case["mode"].as_str() {
+                    Some("studio") => "Prueba en Studio",
+                    Some("luau") => "Prueba de Luau",
+                    _ => "Prueba",
+                };
+                line!(
+                    "  Aceptación · {}\n  {test} · {}",
                     case["accept"].as_str().unwrap(),
                     case["test"].as_str().unwrap()
                 );
             }
         }
+        text
     }
 
-    fn next(&self, p: &Project) {
+    fn next(&self, p: &Project) -> String {
         if !self.applied {
-            println!(
-                "\nVista previa local. Para revisar y aplicar ejecuta harness roadmap --apply."
-            );
-        } else if p.kind == Kind::Roblox && !self.approved {
-            println!("\nPlan aplicado. Revisa game.plan.json, docs y specs. Si aceptas el diseño, ejecuta personalmente harness roadmap --approve {}",self.digest);
-        } else {
-            println!("\nPlan aplicado. Abre harness y pulsa Espacio para elegir una tarea. Revisa cada especificación antes de autorizar su implementación.");
+            return "\nVista previa local. Para revisar y aplicar ejecuta harness roadmap --apply."
+                .into();
         }
+        if p.kind == Kind::Roblox && !self.approved {
+            return format!("\nPlan aplicado. Revisa game.plan.json, docs y specs. Si aceptas el diseño, ejecuta personalmente harness roadmap --approve {}",self.digest);
+        }
+        let mut text=String::from("\nPlan aplicado. Abre harness y pulsa Espacio para elegir una tarea. Con harness review puedes revisar la especificación antes de autorizar su implementación.");
+        if let Ok(rows) = p.board() {
+            let done = rows
+                .iter()
+                .filter(|r| r["status"] == "done")
+                .filter_map(|r| r["name"].as_str())
+                .collect::<BTreeSet<_>>();
+            if let Some(row) = rows.iter().find(|r| {
+                r["status"] == "pending"
+                    && r["depends_on"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .all(|dep| dep.as_str().is_some_and(|name| done.contains(name)))
+            }) {
+                let key = if p.kind == Kind::Roblox {
+                    "external_id"
+                } else {
+                    "name"
+                };
+                if let Some(id) = row[key].as_str().filter(|id| crate::team::id(id).is_ok()) {
+                    write!(text,"\nPara preparar el primer encargo en este proyecto de confianza usa harness brief {id}.").unwrap();
+                }
+            }
+        }
+        text
     }
 
     fn apply_sdd(&self, p: &Project) -> Result<()> {
-        let dir = journal::directory(p)?;
-        fs::create_dir_all(&dir)?;
-        ensure!(
-            fs::symlink_metadata(&dir)?.is_dir() && !dir.canonicalize()?.starts_with(&p.root),
-            "Usa un directorio de estado privado fuera del proyecto"
-        );
-        let lock = fs::File::options()
-            .create(true)
-            .write(true)
-            .truncate(false)
-            .open(dir.join("roadmap.lock"))?;
-        lock.try_lock().context("Ya se está aplicando otro plan")?;
         // Append before the last bracket. Keep unknown fields, numeric literals
         // and formatting of every existing task intact.
         let end = self
@@ -250,45 +289,23 @@ impl Preview {
             .rposition(|c| *c == b']')
             .context("Tablero sin cierre")?;
         let mut data = self.original[..end].to_vec();
-        if !data
-            .iter()
-            .rev()
-            .find(|b| !b.is_ascii_whitespace())
-            .is_some_and(|b| *b == b'[')
-        {
+        while data.last().is_some_and(u8::is_ascii_whitespace) {
+            data.pop();
+        }
+        if data.last() != Some(&b'[') {
             data.push(b',');
         }
         let extra = serde_json::to_vec_pretty(&self.added)?;
         data.extend_from_slice(&extra[1..]);
         data.push(b'\n');
-        ensure!(
-            data.len() <= 8 * 1024 * 1024,
-            "El tablero resultante supera los 8 MiB"
-        );
-        let board = p.root.join(BOARD);
-        let mut tmp = tempfile::NamedTempFile::new_in(&p.root)?;
-        tmp.write_all(&data)?;
-        tmp.as_file()
-            .set_permissions(fs::metadata(&board)?.permissions())?;
-        tmp.as_file().sync_all()?;
-        let current = Self::load(p)?;
-        ensure!(
-            self.original == current.original && self.plan == current.plan,
-            "Cambió el plan o el tablero. Revisa de nuevo la propuesta"
-        );
-        let backup = dir.join(format!("board-{}.json", hash(&self.original)));
-        if !backup.try_exists()? {
-            let mut saved = tempfile::NamedTempFile::new_in(&dir)?;
-            saved.write_all(&self.original)?;
-            saved.as_file().sync_all()?;
-            saved.persist_noclobber(&backup)?;
-        }
-        ensure!(
-            read::bytes(&backup)? == self.original && read::bytes(&board)? == self.original,
-            "Cambió el tablero o el respaldo"
-        );
-        tmp.persist(board)?;
-        Ok(())
+        save_board(p, &self.original, &data, || {
+            let current = Self::load(p)?;
+            ensure!(
+                self.original == current.original && self.plan == current.plan,
+                "Cambió el plan o el tablero. Revisa de nuevo la propuesta"
+            );
+            Ok(())
+        })
     }
 
     fn apply(&mut self, p: &Project, yes: bool) -> Result<()> {
@@ -316,9 +333,53 @@ impl Preview {
     }
 }
 
+fn save_board(
+    p: &Project,
+    original: &[u8],
+    data: &[u8],
+    unchanged: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    let dir = journal::directory(p)?;
+    fs::create_dir_all(&dir)?;
+    ensure!(
+        fs::symlink_metadata(&dir)?.is_dir() && !dir.canonicalize()?.starts_with(&p.root),
+        "Usa un directorio de estado privado fuera del proyecto"
+    );
+    let lock = fs::File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(dir.join("roadmap.lock"))?;
+    lock.try_lock().context("Ya se está aplicando otro plan")?;
+    ensure!(
+        data.len() <= 8 * 1024 * 1024,
+        "El tablero resultante supera los 8 MiB"
+    );
+    let board = p.root.join(BOARD);
+    let mut tmp = tempfile::NamedTempFile::new_in(&p.root)?;
+    tmp.write_all(data)?;
+    tmp.as_file()
+        .set_permissions(fs::metadata(&board)?.permissions())?;
+    tmp.as_file().sync_all()?;
+    unchanged()?;
+    let backup = dir.join(format!("board-{}.json", hash(original)));
+    if !backup.try_exists()? {
+        let mut saved = tempfile::NamedTempFile::new_in(&dir)?;
+        saved.write_all(original)?;
+        saved.as_file().sync_all()?;
+        saved.persist_noclobber(&backup)?;
+    }
+    ensure!(
+        read::bytes(&backup)? == original && read::bytes(&board)? == original,
+        "Cambió el tablero o el respaldo"
+    );
+    tmp.persist(board)?;
+    Ok(())
+}
+
 pub fn wizard(p: &Project) -> Result<i32> {
     let mut preview = Preview::load(p)?;
-    preview.show(p);
+    print!("{}", preview.show(p));
     preview.apply(p, false)?;
     if p.kind == Kind::Roblox && preview.applied && !preview.approved {
         println!("\nRevisa game.plan.json y los borradores de specs antes de decidir. Puedes volver más tarde. Huella del diseño · {}",preview.digest);
@@ -327,15 +388,23 @@ pub fn wizard(p: &Project) -> Result<i32> {
             preview=Preview::load(p)?;
         }
     }
-    preview.next(p);
+    println!("{}", preview.next(p));
     Ok(0)
+}
+
+fn output(text: &str) -> Result<()> {
+    match writeln!(io::stdout().lock(), "{text}") {
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => Ok(result?),
+    }
 }
 
 pub fn run(p: &Project, opts: Options) -> Result<i32> {
     if opts.example {
-        println!("{}", example(p));
+        output(&example(p))?;
         return Ok(0);
     }
+    ensure!(!opts.json || !opts.apply || opts.yes,"Para aplicar con diálogo quita --json. Revisa primero la vista previa antes de usar --apply --yes --json");
     let mut v = Preview::load(p)?;
     let proposed = v
         .added
@@ -343,7 +412,7 @@ pub fn run(p: &Project, opts: Options) -> Result<i32> {
         .map(|r| r["name"].clone())
         .collect::<Vec<_>>();
     if !opts.json {
-        v.show(p);
+        output(&v.show(p))?;
     }
     if let Some(ref wanted) = opts.approve {
         ensure!(
@@ -358,12 +427,9 @@ pub fn run(p: &Project, opts: Options) -> Result<i32> {
         v.apply(p, opts.yes)?;
     }
     if opts.json {
-        println!(
-            "{}",
-            json!({"adapter":p.kind.label(),"plan":v.plan,"digest":v.digest,"applied":v.applied,"approved":v.approved,"new":proposed})
-        );
+        output(&json!({"adapter":p.kind.label(),"plan":v.plan,"digest":v.digest,"applied":v.applied,"approved":v.approved,"new":proposed}).to_string())?;
     } else {
-        v.next(p);
+        output(&v.next(p))?;
     }
     Ok(0)
 }

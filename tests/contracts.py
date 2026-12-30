@@ -126,7 +126,7 @@ def main():
             print("SDD + Roblox new from GitHub OK", flush=True)
         print("Roblox OK",flush=True)
         from roadmap_contract import exercise
-        exercise(run, app, extra, roblox)
+        exercise(run, app, extra, roblox, binary)
 
 
 if __name__ == "__main__":

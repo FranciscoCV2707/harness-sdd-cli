@@ -59,6 +59,16 @@ export PATH="$bridge:$PATH"
 # build and test commands via "harness run". Keep the lock across these too.
 if [[ $1 == scripts/harness && ${2:-} =~ ^(check|publish|setup|run)$ ]]; then
     "$HARNESS_CLI_PYTHON" -I -X utf8 "$bridge/guard.py" guard "$HARNESS_CLI_BASH" --noprofile --norc "$@"
+elif [[ $1 == scripts/harness && ${2:-} == status && ${3:-} == --json && -f scripts/agent-team ]] &&
+     grep -Fq 'exec bash scripts/agent-team status --json' scripts/harness; then
+    # The dashboard calculates capacity BEFORE producing JSON. MSYS may
+    # expose /proc/meminfo without MemAvailable and may not ship getconf.
+    # Replace only the probe, retaining the real admission and disk checks.
+    export AGENT_TEAM_CPUS="${AGENT_TEAM_CPUS:-${NUMBER_OF_PROCESSORS:-}}"
+    export HARNESS_WIN_GUARD="$bridge/guard.py"
+    sed '/^source \.\/scripts\/team-copies$/a free_ram_mib() { "$HARNESS_CLI_PYTHON" -I -X utf8 "$HARNESS_WIN_GUARD" ram; }' \
+        scripts/agent-team >"$bridge/agent-team"
+    HARNESS_ROOT="$PWD" bash --noprofile --norc "$bridge/agent-team" status --json
 else
     bash --noprofile --norc "$@"
 fi

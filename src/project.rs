@@ -204,6 +204,23 @@ pub fn local(cmd: &mut Command) -> &mut Command {
         "CODEX_MODEL_PROVIDER",
         "OPENAI_ACCESS_TOKEN",
         "CODEX_ACCESS_TOKEN",
+        "GOOGLE_APPLICATION_CREDENTIALS",
+        "GOOGLE_GENAI_USE_VERTEXAI",
+        "GOOGLE_CLOUD_PROJECT",
+        "ANTIGRAVITY_API_KEY",
+        "ANTIGRAVITY_BASE_URL",
+        "GEMINI_BASE_URL",
+        "OPENCODE_API_KEY",
+        "OPENCODE_GO_API_KEY",
+        "OPENCODE_PROVIDER",
+        "OPENCODE_CONFIG",
+        "OPENCODE_CONFIG_CONTENT",
+        "OPENCODE_CONFIG_DIR",
+        "OPENCODE_SERVER_URL",
+        "OPENCODE_SERVER_PASSWORD",
+        "OPENCODE_AUTH_CONTENT",
+        "OPENAI_ORG_ID",
+        "OPENAI_PROJECT_ID",
     ] {
         cmd.env_remove(name);
     }

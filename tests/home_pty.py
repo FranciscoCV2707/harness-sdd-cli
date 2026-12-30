@@ -32,9 +32,9 @@ with tempfile.TemporaryDirectory() as tmp:
         fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", 26, 100, 0, 0))
         os.execv(exe, [exe])
     try:
-        expect(fd, b"Nuevo proyecto")
+        expect(fd, b"Empezar con una idea")
         os.write(fd, b"\r")
-        expect(fd, b"Roblox")
+        expect(fd, b"Seguir sin IA")
         os.write(fd, b"q")
         expect(fd, b"\x1b[?1049l")
         _, code = os.waitpid(pid, 0)

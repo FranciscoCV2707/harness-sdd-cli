@@ -172,3 +172,22 @@ fn rejects_linked_proposals_and_boards() {
     assert!(!command(&root, &["--apply", "--yes"]).status.success());
     assert_eq!(fs::read_to_string(&outside).unwrap(), "[]");
 }
+
+#[test]
+fn review_requires_a_terminal_and_rejects_unattended_flags() {
+    let dir = fixture(false);
+    let root = dir.path().join("mi proyecto");
+    stage(&root, &run(&root, &["--example"]));
+    run(&root, &["--apply", "--yes", "--json"]);
+    let board = root.join("feature_list.json");
+    let before = fs::read(&board).unwrap();
+    let mut review = Command::new(env!("CARGO_BIN_EXE_harness"));
+    review.current_dir(&root).arg("review");
+    let view = review.output().unwrap();
+    assert!(view.status.success());
+    let text = String::from_utf8(view.stdout).unwrap();
+    assert!(text.contains("crear-tarea") && text.contains("terminal interactiva"));
+    assert!(!review.arg("--yes").output().unwrap().status.success());
+    assert_eq!(fs::read(&board).unwrap(), before);
+    assert!(!root.join("ran").exists());
+}

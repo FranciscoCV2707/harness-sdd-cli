@@ -64,7 +64,7 @@ pub(super) fn items(category: Category) -> &'static [Item] {
              "Compara empates, margen de victoria y piezas estimadas antes de elegir."),
         ],
         Delivery => &[
-            ("Compilar juego", Script(&["build"]), Run,
+            ("Compilar juego", Cli(&["build"]), Run,
              "Usa Rojo para generar un archivo de juego local sin publicarlo en Roblox.",
              "Prepara las herramientas y guarda los cambios antes de compilar.",
              "Inicia sesión en Roblox Studio, abre build/game.rbxlx y pulsa Jugar."),

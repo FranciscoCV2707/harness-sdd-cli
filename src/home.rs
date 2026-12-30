@@ -46,7 +46,7 @@ pub struct New {
     yes: bool,
 }
 
-fn tty() -> bool {
+pub(crate) fn tty() -> bool {
     io::stdout().is_terminal() && io::stdin().is_terminal()
 }
 fn recent() -> Result<Vec<PathBuf>> {
@@ -95,15 +95,17 @@ pub fn remember(projects: &[Project]) -> Result<()> {
     Ok(())
 }
 
-type Hint = (&'static str, &'static str);
+pub(crate) type Hint = (&'static str, &'static str);
 
 const START: &[Hint]=&[
+    ("Empieza desde cero. Elige una IA, cuéntale tu idea y revisa el plan antes de programar.", "Pulsa Intro. Puedes usar una sola cuenta o practicar sin IA. Te guiaré hasta la primera tarea."),
     ("Crea una aplicación o un juego desde una plantilla. Si falta Git o Python en Windows, te ofreceré instalarlo.", "Elige un tipo de proyecto, escribe el nombre de una carpeta nueva y confirma la descarga."),
     ("Busca la carpeta de un proyecto que ya tenga SDD o Roblox.", "Escribe o pega su ruta. Se abrirá el tablero local. Pulsa Tab para elegir qué hacer."),
     ("Detecta Git, Bash y Python. En Windows x64 puedes instalar lo que falte para ambos harness.", "Revisa las descargas antes de aceptar. Después elige Nuevo proyecto."),
     ("Aprende a crear tu primer proyecto y a moverte por el panel sin ejecutar comandos.", "Elige un tema con las flechas. Pulsa Esc para volver al inicio."),
     ("Añade SDD a una aplicación que ya existe. La plantilla escribirá archivos en esa carpeta.", "Guarda tus cambios y revisa el destino. Si ya tiene un harness, elige Abrir proyecto."),
     ("Abre todos los proyectos recientes disponibles en un solo panel.", "Pulsa n para cambiar de proyecto y Espacio para volver a las tareas."),
+    ("Comprueba qué clientes tienes instalados y elige tu cuenta preferida.", "La sesión se inicia en el cliente oficial. Luego vuelve a Empezar con una idea."),
 ];
 const STACK: &[Hint] = &[
     (
@@ -132,13 +134,13 @@ const STACK: &[Hint] = &[
     ),
 ];
 const FIRST_STEPS: &[Hint]=&[
-    ("En Inicio, elige Preparar equipo. Comprueba qué falta y confirma solo las descargas que quieras instalar.", "Para Roblox también podrás instalar las herramientas del juego al crearlo."),
-    ("Elige Nuevo proyecto, selecciona una plantilla y escribe una ruta nueva, por ejemplo MiJuego.", "Si ya tienes un proyecto con harness, usa Abrir proyecto y pega su ruta."),
-    ("Abre el tablero y pulsa Tab. Elige una categoría con las flechas, pulsa Intro y lee la ficha de la acción.", "Ctrl+K busca por palabras. Pulsa ? para ver la guía o Esc para volver."),
-    ("Pulsa Espacio, elige una tarea y lee su descripción. Con b puedes revisar el encargo antes de compartirlo.", "Usa Tab y entra en Pruebas. Las acciones que ejecutan comandos piden confirmación."),
+    ("En Inicio, elige Empezar con una idea. Selecciona la IA que ya usas o practica sin cuenta.", "Inicia sesión en el cliente oficial y comprueba que tu plan incluya el uso. No necesitas conectar las cuatro IA."),
+    ("Elige un tipo de proyecto y escribe una ruta nueva como MiJuego. Revisa las herramientas recomendadas.", "Confirma la descarga de la plantilla. En Windows se te ofrecerá instalar lo que falte."),
+    ("Cuenta tu idea y conversa con la IA. Cuando te guste el plan, dile «Guarda el plan» y sal del cliente.", "Lee la propuesta y decide si quieres aplicar las tareas. En Roblox aprueba también el diseño."),
+    ("Pulsa P en el tablero. Elige Trabajar en una tarea para preparar sus requisitos y pruebas.", "Revisa la especificación antes de programar. Vuelve a P para continuar o verificar el resultado."),
 ];
 
-fn choose(heading: &str, labels: &[String], hints: &[Hint]) -> Result<Option<usize>> {
+pub(crate) fn choose(heading: &str, labels: &[String], hints: &[Hint]) -> Result<Option<usize>> {
     ensure!(
         tty(),
         "Abre una terminal interactiva o proporciona los argumentos"
@@ -346,12 +348,14 @@ pub fn home(base: &Path, power: Option<Power>) -> Result<i32> {
     loop {
         let saved = recent()?;
         let mut items = vec![
+            "Empezar con una idea".into(),
             "Nuevo proyecto".into(),
             "Abrir proyecto".into(),
             "Preparar equipo".into(),
             "Cómo empezar".into(),
             "Importar aplicación a SDD".into(),
             "Todos los recientes".into(),
+            "Configurar mis IA".into(),
         ];
         items.extend(
             saved
@@ -359,9 +363,13 @@ pub fn home(base: &Path, power: Option<Power>) -> Result<i32> {
                 .map(|path| format!("Reciente   {}", project::native(path).display())),
         );
         match choose("Inicio", &items, START)? {
-            Some(0) => return new(base, None, New::default(), power),
-            Some(1) => return open(base, Some(path_input("Ruta del proyecto")?), false, power),
-            Some(2) => {
+            Some(0) => return crate::assistant::start(base, None, power),
+            Some(7) => {
+                crate::assistant::clients::run(base, Default::default())?;
+            }
+            Some(1) => return new(base, None, New::default(), power),
+            Some(2) => return open(base, Some(path_input("Ruta del proyecto")?), false, power),
+            Some(3) => {
                 let result = crate::deps::interactive(base);
                 if let Err(err) = result {
                     eprintln!("No se pudo completar la preparación. {err:#}");
@@ -370,11 +378,11 @@ pub fn home(base: &Path, power: Option<Power>) -> Result<i32> {
                 io::stderr().flush()?;
                 io::stdin().read_line(&mut String::new())?;
             }
-            Some(3) => {
+            Some(4) => {
                 let topics = [
-                    "1  Preparar equipo",
-                    "2  Crear o abrir",
-                    "3  Buscar una acción",
+                    "1  Elegir una IA",
+                    "2  Crear el proyecto",
+                    "3  Acordar el plan",
                     "4  Trabajar y probar",
                 ]
                 .map(String::from);
@@ -382,7 +390,7 @@ pub fn home(base: &Path, power: Option<Power>) -> Result<i32> {
                     continue;
                 }
             }
-            Some(4) => {
+            Some(5) => {
                 return new(
                     base,
                     None,
@@ -393,7 +401,7 @@ pub fn home(base: &Path, power: Option<Power>) -> Result<i32> {
                     power,
                 )
             }
-            Some(5) => return open(base, None, true, power),
+            Some(6) => return open(base, None, true, power),
             Some(i) => return open(base, Some(saved[i - START.len()].clone()), false, power),
             None => return Ok(0),
         }
@@ -408,7 +416,7 @@ fn origin(kind: Kind) -> (&'static str, &'static str) {
         ),
         Kind::Roblox => (
             "https://github.com/FranciscoCV2707/roblox-sdd-harness.git",
-            "961e9d0aece4caeed28ea4bb9c7329408ace2ca2",
+            "89b680532f29594e38028488916d23a9746bc4af",
         ),
     }
 }
@@ -437,6 +445,25 @@ fn download(kind: Kind, dst: &Path) -> Result<()> {
     Ok(())
 }
 pub fn new(base: &Path, kind: Option<Kind>, opts: New, power: Option<Power>) -> Result<i32> {
+    create(base, kind, opts, power, None)
+}
+
+pub fn guided_new(
+    base: &Path,
+    kind: Option<Kind>,
+    power: Option<Power>,
+    pick: crate::assistant::clients::Pick,
+) -> Result<i32> {
+    create(base, kind, New::default(), power, Some(pick))
+}
+
+fn create(
+    base: &Path,
+    kind: Option<Kind>,
+    opts: New,
+    power: Option<Power>,
+    pick: Option<crate::assistant::clients::Pick>,
+) -> Result<i32> {
     let wizard = opts.destination.is_none();
     let stack = match opts.stack.as_deref() {
         Some(s) => s,
@@ -455,7 +482,16 @@ pub fn new(base: &Path, kind: Option<Kind>, opts: New, power: Option<Power>) -> 
                 .iter()
                 .map(|(_, s)| s.to_string())
                 .collect::<Vec<_>>();
-            let Some(idx) = choose("Nuevo proyecto", &labels, STACK)? else {
+            let Some(idx) = choose(
+                if pick.is_some() {
+                    "Tipo de proyecto"
+                } else {
+                    "Nuevo proyecto"
+                },
+                &labels,
+                STACK,
+            )?
+            else {
                 return Ok(0);
             };
             options[idx].0
@@ -541,7 +577,9 @@ pub fn new(base: &Path, kind: Option<Kind>, opts: New, power: Option<Power>) -> 
     if opts.yes || !tty() {
         return Ok(0);
     }
-    if adapter == Kind::Roblox {
+    if let Some(choice) = pick {
+        crate::assistant::begin(&p, choice, stack)?;
+    } else if adapter == Kind::Roblox {
         println!("Para compilar el juego puedes instalar Rojo, Lune, StyLua, Selene y Luau LSP en su carpeta .rbx.");
         if install::confirm(
             "¿Ejecutar setup de este proyecto de confianza y descargar las herramientas?",

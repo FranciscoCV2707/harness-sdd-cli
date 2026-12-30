@@ -62,16 +62,6 @@ def allocated(path, seen, shared):
     return total
 
 
-def hook_size(self):
-    for hook in self.work.glob("hooks.*"):
-        regular(hook, True)
-        for name in ("indice.patch", "archivos.patch", "informes"):
-            path = hook / name
-            if os.path.lexists(path):
-                regular(path, name == "informes")
-                yield path, allocated(path, set(), set())
-
-
 def marker(path):
     info = regular(path, True)
     birth = getattr(info, "st_birthtime_ns", info.st_ctime_ns)

@@ -105,6 +105,9 @@ if __name__ == "__main__":
     try:
         if sys.argv[1] == "guard":
             sys.exit(guard(sys.argv[2:]))
+        if sys.argv[1] == "ram":
+            print(ram_mib())
+            sys.exit(0)
         policy(sys.argv[1])
     except (ValueError, OSError) as error:
         print(f"Pausa por recursos en Windows. {error}", file=sys.stderr)

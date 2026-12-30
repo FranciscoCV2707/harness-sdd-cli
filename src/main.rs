@@ -1,3 +1,4 @@
+mod assistant;
 mod compilers;
 mod deps;
 mod factory;
@@ -36,15 +37,15 @@ const HELP: &str = concat!(
     r#"  ·  SDD y Roblox
 
 ¿Primera vez?
-  1. harness deps --install    Revisa los requisitos y prepara Windows
-  2. harness new               Crea un proyecto con el asistente
-  3. harness open              Abre un proyecto y pulsa Tab para explorar
+  harness start        Elige una IA o practica sin cuenta. Pasa de una idea a tu primera tarea.
+  harness ai           Revisa tus clientes y elige una cuenta. Basta con una.
+  harness open         Retoma un proyecto. Pulsa P para continuar o Tab para explorar.
 
 Uso   harness [-C RUTA] [--kind sdd|roblox] [--power PERFIL] COMANDO
       Sin comando abre el panel. Consulta harness COMANDO --help para ver opciones.
 
-Primeros pasos       home  deps  compilers  new  open  init  doctor  setup  upgrade
-Proyecto y tareas    board  status  plan  roadmap  brief  inbox  projects  fleet  detect
+Primeros pasos       start  ai  home  deps  compilers  new  open  init  doctor  setup  upgrade
+Proyecto y tareas    board  status  plan  roadmap  review  brief  inbox  projects  fleet  detect
 Agentes              team  route  roles  handoff  proposal  night  history
                      recover  resume  stop  supervise
 Pruebas              check  report  audit  compare  python  run  build
@@ -82,6 +83,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Action {
+    /// Crear o retomar un proyecto, planear y pasar a la primera tarea
+    #[command(visible_alias = "empezar")]
+    Start,
+    /// Elegir una IA o revisar su acceso. Las cuentas se gestionan en cada cliente
+    #[command(visible_alias = "ia")]
+    Ai(assistant::clients::Options),
+    /// Revisar la especificación de una tarea antes de habilitar su desarrollo
+    #[command(visible_alias = "revisar")]
+    Review,
     /// Detectar compiladores por los archivos del proyecto. --install pide confirmación
     #[command(visible_alias = "compiladores")]
     Compilers(compilers::Options),
@@ -332,6 +342,8 @@ fn app(cli: Cli) -> Result<i32> {
         return overview::fleet(&cli.project);
     }
     match cli.command {
+        Some(Action::Start) => return assistant::start(&cli.project, cli.kind, cli.power),
+        Some(Action::Ai(opts)) => return assistant::clients::run(&cli.project, opts),
         Some(Action::Compilers(opts)) => return compilers::run(&cli.project, opts),
         Some(Action::Python { args }) => return deps::python(&cli.project, args),
         Some(Action::Guide { query }) => {
@@ -375,6 +387,7 @@ fn app(cli: Cli) -> Result<i32> {
         }
     });
     match command {
+        Action::Review => return roadmap::review(&p),
         Action::Roadmap(opts) => return roadmap::run(&p, opts),
         Action::Supervise(opts) => return supervise::run(&p, opts),
         Action::Build => {
@@ -476,7 +489,9 @@ fn app(cli: Cli) -> Result<i32> {
             }
             return p.run(&["status"]);
         }
-        Action::Home
+        Action::Start
+        | Action::Ai(_)
+        | Action::Home
         | Action::Python { .. }
         | Action::Guide { .. }
         | Action::Compilers(_)
