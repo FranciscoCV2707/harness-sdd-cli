@@ -58,7 +58,7 @@ fn plain_file(path: &Path) -> Result<Vec<u8>> {
     Ok(buf)
 }
 
-fn privacy(p: &Project) -> Result<()> {
+pub(crate) fn privacy(p: &Project) -> Result<()> {
     let off = |v: &str| matches!(v.to_lowercase().trim(), "" | "0" | "no" | "false");
     ensure!(
         std::env::var("RBX_CONFIDENTIAL").map_or(true, |s| off(&s)),

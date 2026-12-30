@@ -171,6 +171,11 @@ impl Project {
 pub fn local(cmd: &mut Command) -> &mut Command {
     for name in [
         "HARNESS_ROOT",
+        "HARNESS_GO_USAGE_KEY",
+        "HARNESS_AUTO_STOP",
+        "HARNESS_AUTO_OUTPUT",
+        "HARNESS_AUTO_OWNER",
+        "HARNESS_AUTO_IDLE",
         "BASH_ENV",
         "ENV",
         "GIT_DIR",

@@ -5,7 +5,7 @@ use anyhow::{ensure, Result};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn reserved(kind: Kind, item: &Value) -> bool {
+pub(crate) fn reserved(kind: Kind, item: &Value) -> bool {
     kind == Kind::Sdd
         || item["agent"] != "-"
         || !matches!(
@@ -149,7 +149,7 @@ pub fn eligible(kind: Kind, snapshot: &Value, agent: &str) -> bool {
     }
 }
 
-fn specialty(row: &Value, kind: Kind) -> (&'static str, &'static str) {
+pub(crate) fn specialty(row: &Value, kind: Kind) -> (&'static str, &'static str) {
     let text = format!(
         "{} {} {}",
         row["name"], row["description"], row["files_affected"]
@@ -189,7 +189,7 @@ fn specialty(row: &Value, kind: Kind) -> (&'static str, &'static str) {
 
 // Una lista vacía, una ruta sin validar o un comodín raíz reserva el proyecto
 // entero. La barra final distingue "src/a/" de "src/abc/".
-fn paths(row: &Value) -> Vec<String> {
+pub(crate) fn paths(row: &Value) -> Vec<String> {
     let Some(files) = row["files_affected"].as_array().filter(|v| !v.is_empty()) else {
         return vec![String::new()];
     };
@@ -215,7 +215,7 @@ fn paths(row: &Value) -> Vec<String> {
         .collect()
 }
 
-fn overlaps(occupied: &BTreeSet<String>, path: &str) -> bool {
+pub(crate) fn overlaps(occupied: &BTreeSet<String>, path: &str) -> bool {
     occupied.contains("")
         || path
             .match_indices('/')

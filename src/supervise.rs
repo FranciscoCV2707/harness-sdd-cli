@@ -42,34 +42,7 @@ pub fn run(p: &Project, o: Options) -> Result<i32> {
         cfg!(windows) || o.memory_mib.is_none() && o.cpu_seconds.is_none(),
         "--memory-mib y --cpu-seconds solo se aplican al grupo de procesos de Windows"
     );
-    #[cfg(windows)]
-    let mut cmd = {
-        let py = project::windows::python()
-            .ok_or_else(|| anyhow::anyhow!("Falta Python. Ejecuta harness deps --install"))?;
-        let mut c = Command::new(py);
-        c.env(
-            "HARNESS_CLI_BASH",
-            project::windows::git_bash().unwrap_or_default(),
-        );
-        c.args([
-            "-I",
-            "-X",
-            "utf8",
-            "-c",
-            concat!(
-                include_str!("win_sdd/native.py"),
-                "\n",
-                include_str!("supervise.py")
-            ),
-        ]);
-        c
-    };
-    #[cfg(not(windows))]
-    let mut cmd = {
-        let mut c = Command::new("python3");
-        c.args(["-I", "-X", "utf8", "-c", include_str!("supervise.py")]);
-        c
-    };
+    let mut cmd = guard()?;
     project::local(&mut cmd)
         .current_dir(project::native(&p.root))
         .arg(o.timeout.to_string())
@@ -103,4 +76,37 @@ pub fn run(p: &Project, o: Options) -> Result<i32> {
         ]),
     };
     project::execute(&mut cmd)
+}
+
+/// Shared process-tree guard. Commands are passed as argv, never via a shell.
+pub(crate) fn guard() -> Result<Command> {
+    #[cfg(windows)]
+    let cmd = {
+        let py = project::windows::python()
+            .ok_or_else(|| anyhow::anyhow!("Falta Python. Ejecuta harness deps --install"))?;
+        let mut c = Command::new(py);
+        c.env(
+            "HARNESS_CLI_BASH",
+            project::windows::git_bash().unwrap_or_default(),
+        );
+        c.args([
+            "-I",
+            "-X",
+            "utf8",
+            "-c",
+            concat!(
+                include_str!("win_sdd/native.py"),
+                "\n",
+                include_str!("supervise.py")
+            ),
+        ]);
+        c
+    };
+    #[cfg(not(windows))]
+    let cmd = {
+        let mut c = Command::new("python3");
+        c.args(["-I", "-X", "utf8", "-c", include_str!("supervise.py")]);
+        c
+    };
+    Ok(cmd)
 }
