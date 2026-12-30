@@ -2,6 +2,7 @@
 //! The client owns authentication. A subprocess inherits this terminal and exits
 //! before Rust inspects the single agreed handoff file.
 pub mod clients;
+mod install_client;
 
 use crate::{
     compilers, home, install,
@@ -302,8 +303,17 @@ fn work(p: &Project, chosen: Option<Agent>) -> Result<()> {
         p.board()? == rows,
         "El tablero cambió. Selecciona de nuevo la tarea."
     );
+    if !spec {
+        // The board alone is not proof of approval. Recheck the underlying
+        // documents and the project's own gates after the user grants trust.
+        roadmap::verify_ready(p, id)?;
+    }
     if clients::launch(a, &p.root, &p.root, &message)? {
-        println!("Revisa los cambios antes de aprobar. Usa Revisar especificación si ya tienes el borrador. Harness no marca la tarea como terminada por cerrar la conversación.");
+        if spec {
+            println!("Revisa los cambios antes de aprobar. Usa Revisar especificación si ya tienes el borrador.");
+        } else {
+            println!("Elige Verificar resultado y revisa las diferencias. Cerrar la conversación no completa la tarea.");
+        }
     }
     Ok(())
 }
@@ -333,6 +343,10 @@ pub fn begin(p: &Project, pick: Pick, stack: &str) -> Result<i32> {
         Pick::Assistant(a) => Some(a),
         _ => None,
     };
+    println!(
+        "\nProyecto creado en {}. Si cierras el asistente, podrás retomarlo con Abrir proyecto.",
+        project::native(&p.root).display()
+    );
     let tools = compilers::wizard(&p.root);
     match tools {
         Err(e) => println!("Puedes planear ahora y preparar las herramientas después. {e:#}"),
@@ -340,6 +354,15 @@ pub fn begin(p: &Project, pick: Pick, stack: &str) -> Result<i32> {
         Ok(_) => println!(
             "Quedan herramientas pendientes. Podrás volver a revisarlas antes de programar."
         ),
+    }
+    #[cfg(not(windows))]
+    if p.kind == Kind::Roblox
+        && install::confirm(
+            "¿Preparar Rojo, Lune y las herramientas del juego con el setup de esta plantilla?",
+        )?
+        && p.run(&["setup"])? != 0
+    {
+        println!("Puedes reintentar la descarga con harness setup.");
     }
     let plan = match a {
         Some(agent) => draft(p, agent, Some(stack)),

@@ -14,7 +14,8 @@ import time
 
 
 exe = Path(sys.argv[1]).resolve(strict=True)
-with tempfile.TemporaryDirectory() as tmp:
+def run_session(tmp, tool, version=""):
+
     home = Path(tmp)
     root = home / "Mi proyecto"
     (root / "scripts").mkdir(parents=True)
@@ -26,17 +27,43 @@ with tempfile.TemporaryDirectory() as tmp:
     (home / "example.json").write_bytes(example)
     tools = home / "bin"
     tools.mkdir()
-    client = tools / "codex"
+    client = tools / tool
     client.write_text(f"#!{sys.executable}\n" + r'''
 from pathlib import Path
 import os, sys
 home = Path.home()
 assert "OPENAI_API_KEY" not in os.environ
-if sys.argv[1:] == ["login", "status"]:
+args = sys.argv[1:]
+tool = Path(sys.argv[0]).name
+if tool == "codex" and args == ["login", "status"]:
     print("Logged in using ChatGPT")
     sys.exit()
-assert '--sandbox' in sys.argv and 'workspace-write' in sys.argv
-assert 'forced_login_method="chatgpt"' in sys.argv
+if tool == "claude" and args == ["auth", "status", "--json"]:
+    print('{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty"}')
+    sys.exit()
+if tool == "agy" and args == ["login", "--status"]:
+    sys.exit()
+if tool == "opencode":
+    if args == ["auth", "list"]:
+        print("OpenCode Go api")
+        sys.exit()
+    if args == ["--version"]:
+        print(os.environ["TEST_VERSION"])
+        sys.exit()
+    if args == ["models","opencode-go"]:
+        print("opencode/paid")
+        print("opencode-go/mock")
+        sys.exit()
+    prefix = ["mini","--standalone"] if os.environ["TEST_VERSION"].startswith("2.") else []
+    assert args[:-1] == prefix + ["--model","opencode-go/mock","--prompt"]
+    assert '"enabled_providers":["opencode-go"]' in os.environ["OPENCODE_CONFIG_CONTENT"]
+if tool == "codex":
+    assert '--sandbox' in sys.argv and 'workspace-write' in sys.argv
+    assert 'forced_login_method="chatgpt"' in sys.argv
+if tool == "claude":
+    assert args[:-1] == ["--permission-mode","default"]
+if tool == "agy":
+    assert args[:-1] == ["-i"]
 assert 'mi agenda' not in str(sys.argv)
 root = home / 'Mi proyecto'
 if Path.cwd() != root:
@@ -54,13 +81,13 @@ else:
     if not pid:
         os.chdir(root)
         os.environ.update(TERM="xterm-256color", HOME=tmp, PATH=str(tools),
-                          OPENAI_API_KEY="dummy", HARNESS_STATE_DIR=str(home / "state"))
+                          TEST_VERSION=version, OPENAI_API_KEY="dummy", HARNESS_STATE_DIR=str(home / "state"))
         fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 128, 0, 0))
         os.execv(exe, [str(exe), "start"])
     buf = b""
 
     def step(marker, reply="\r"):
-        global buf
+        nonlocal buf
         until = time.monotonic() + 12
         marker = marker.encode()
         while marker not in buf:
@@ -77,8 +104,10 @@ else:
 
     try:
         step("Planear con IA")
-        step("Codex")
+        step("Elige una IA")
         step("crear o cambiar?", "Quiero mi agenda\r")
+        if tool == "opencode":
+            step("opencode-go/mock")
         step("incluido en tu plan", "s\r")
         step("estas tareas como pendientes", None)
         assert json.loads(board.read_bytes()) == []
@@ -89,6 +118,8 @@ else:
         step("Continuar el proyecto")
         step("Definir")
         step("con una sesión de tarea", "s\r")
+        if tool == "opencode":
+            step("opencode-go/mock")
         step("incluido en tu plan", "s\r")
         step("Pulsa Intro para continuar")
         step("Continuar el proyecto", "q")
@@ -98,7 +129,7 @@ else:
         assert os.waitstatus_to_exitcode(code) == 0
         assert (home / "worked").is_file()
         assert json.loads(board.read_bytes())[0]["status"] == "pending"
-        print("Plan, review, consent and first task PTY OK")
+        print(tool, version, "plan, review, consent and first task PTY OK", flush=True)
     finally:
         os.close(fd)
         if pid:
@@ -107,3 +138,8 @@ else:
             except ProcessLookupError:
                 pass
             os.waitpid(pid, 0)
+
+
+for tool, version in [("codex", ""), ("claude", ""), ("agy", ""), ("opencode", "1.0.0"), ("opencode", "2.7.0")]:
+    with tempfile.TemporaryDirectory() as tmp:
+        run_session(tmp, tool, version)

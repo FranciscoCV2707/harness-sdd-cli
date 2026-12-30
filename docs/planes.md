@@ -4,7 +4,7 @@ Abre PowerShell en la carpeta donde quieres crear el proyecto y escribe `harness
 
 ## 1. Elige cómo vas a trabajar
 
-Elige **un solo cliente** entre Codex, Claude Code, Antigravity CLI y OpenCode Go. Si falta su programa oficial, el asistente indica dónde conseguirlo. Inicia sesión en ese cliente y revisa que tu modelo esté incluido en el plan, tengas cuota y hayas desactivado el gasto adicional. Harness no compra créditos ni puede imponer límites de facturación a un proveedor.
+Elige **un solo cliente** entre Codex, Claude Code, Antigravity CLI y OpenCode Go. Si falta su programa oficial, el asistente muestra el enlace oficial y en Windows x64 ofrece instalar el cliente con WinGet cuando esté disponible. Inicia sesión en ese cliente y revisa que tu modelo esté incluido en el plan, tengas cuota y hayas desactivado el gasto adicional. Harness no compra créditos ni puede imponer límites de facturación a un proveedor.
 
 ¿Solo quieres aprender el recorrido? Elige **Seguir sin IA** y acepta crear una propuesta de ejemplo. Podrás practicar la revisión sin abrir una cuenta ni consumir cuota.
 
@@ -80,6 +80,8 @@ Puedes cerrar Harness y volver con `harness start` en la carpeta del proyecto o 
 | `harness review` | Revisar y habilitar una especificación desde una terminal interactiva. Sin terminal solo informa. |
 
 `harness roadmap --json` ofrece la vista previa en JSON. Para automatizar la importación local de una propuesta ya revisada existe `--apply --yes --json`. En Roblox ejecuta código del proyecto, así que úsalo solo en carpetas de confianza. Esa opción no aprueba el diseño ni autoriza una tarea.
+
+La orden `harness review --check TAREA` vuelve a validar una tarea ya habilitada en una carpeta de confianza. Ejecuta los controles del proyecto sin abrir una IA.
 
 ### Si escribes el plan a mano
 

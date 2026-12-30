@@ -38,7 +38,7 @@ def exercise(run, app, extra, roblox, binary=None):
             assert run(folder, "board", "--json", parsed=True) == rows
         assert "harness review" in run(folder, "review")
         assert run(folder, "board", "--json", parsed=True) == rows
-        if binary and sys.platform.startswith("linux"):
+        if binary:
             _review(run, binary, folder, folder == app, rows)
     print("Roadmap to native SDD and Roblox boards OK", flush=True)
 
@@ -104,20 +104,26 @@ def _review(run, binary, folder, sdd, rows):
 
     decision = req.read_bytes()
     before = (folder / "feature_list.json").read_bytes()
-    code, trace = _dialogue(binary, folder, b"")
-    assert code == 0 and b"sin cambios" in trace, trace
-    assert (folder / "feature_list.json").read_bytes() == before
-    accept = f"HABILITAR {slug}".encode("ascii")
-    if sdd:
-        config = folder / "init.config.sh"
-        initial = config.read_bytes()
-        config.write_bytes(initial + b'\nAPPROVERS="firma-requerida"\n')
-        code, trace = _dialogue(binary, folder, accept)
-        assert code != 0 and b"APPROVERS" in trace, trace
+    if not sys.platform.startswith("linux"):
+        # Pre-approved fixture. PTY approval/cancellation is exercised below on Linux.
+        ready = [dict(rows[0], status="spec_ready"), *rows[1:]]
+        (folder / "feature_list.json").write_bytes(json.dumps(ready).encode())
+    else:
+        code, trace = _dialogue(binary, folder, b"")
+        assert code == 0 and b"sin cambios" in trace, trace
         assert (folder / "feature_list.json").read_bytes() == before
-        config.write_bytes(initial)
-    code, trace = _dialogue(binary, folder, accept)
-    assert code == 0 and b"Tarea preparada" in trace, trace
+        accept = f"HABILITAR {slug}".encode("ascii")
+        if sdd:
+            config = folder / "init.config.sh"
+            initial = config.read_bytes()
+            config.write_bytes(initial + b'\nAPPROVERS="firma-requerida"\n')
+            code, trace = _dialogue(binary, folder, accept)
+            assert code != 0 and b"APPROVERS" in trace, trace
+            assert (folder / "feature_list.json").read_bytes() == before
+            config.write_bytes(initial)
+        code, trace = _dialogue(binary, folder, accept)
+        assert code == 0 and b"Tarea preparada" in trace, trace
+    assert "controles verificados" in run(folder, "review", "--check", slug)
     assert req.read_bytes() == decision
     after = run(folder, "board", "--json", parsed=True)
     assert after[0]["status"] == "spec_ready" and after[1:] == rows[1:]

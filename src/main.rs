@@ -91,7 +91,11 @@ enum Action {
     Ai(assistant::clients::Options),
     /// Revisar la especificación de una tarea antes de habilitar su desarrollo
     #[command(visible_alias = "revisar")]
-    Review,
+    Review {
+        /// Volver a comprobar una tarea habilitada en una carpeta de confianza. Ejecuta las validaciones de la plantilla
+        #[arg(long, value_name = "TAREA")]
+        check: Option<String>,
+    },
     /// Detectar compiladores por los archivos del proyecto. --install pide confirmación
     #[command(visible_alias = "compiladores")]
     Compilers(compilers::Options),
@@ -387,7 +391,11 @@ fn app(cli: Cli) -> Result<i32> {
         }
     });
     match command {
-        Action::Review => return roadmap::review(&p),
+        Action::Review { check: None } => return roadmap::review(&p),
+        Action::Review { check: Some(slug) } => {
+            roadmap::verify_ready(&p, &slug)?;
+            println!("Requisitos y controles verificados para {slug}. No se abrió una IA.");
+        }
         Action::Roadmap(opts) => return roadmap::run(&p, opts),
         Action::Supervise(opts) => return supervise::run(&p, opts),
         Action::Build => {

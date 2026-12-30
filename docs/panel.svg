@@ -1,5 +1,5 @@
 <svg viewBox="0 0 1072 512" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="16">
-<title>Panel de Harness SDD CLI 3.1.0</title>
+<title>Panel de Harness SDD CLI 3.2.0</title>
 <rect width="100%" height="100%" fill="#0b1423" rx="12"/>
 <rect x="16" y="16" width="90" height="20" fill="#46dcca"/>
 <text x="16 26 36 46 56 66 76 86" y="32" fill="#0b1423" xml:space="preserve" font-weight="bold"> HARNESS</text>
@@ -31,9 +31,9 @@
 <rect x="436" y="76" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="92" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="76" width="10" height="20" fill="#111e30"/>
-<rect x="466" y="76" width="280" height="20" fill="#111e30"/>
-<text x="466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736" y="92" fill="#46dcca" xml:space="preserve" font-weight="bold">Instalar base y herramientas</text>
-<rect x="746" y="76" width="300" height="20" fill="#111e30"/>
+<rect x="466" y="76" width="210" height="20" fill="#111e30"/>
+<text x="466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666" y="92" fill="#46dcca" xml:space="preserve" font-weight="bold">Asistente de proyecto</text>
+<rect x="676" y="76" width="370" height="20" fill="#111e30"/>
 <rect x="1046" y="76" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="92" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="96" width="10" height="20" fill="#111e30"/>
@@ -43,23 +43,23 @@
 <rect x="436" y="96" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="112" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="96" width="590" height="20" fill="#111e30"/>
-<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956 966 976 986 996 1006 1016 1026" y="112" fill="#e3ecf8" xml:space="preserve"> Instala Rojo, Lune, StyLua, Selene y Luau LSP. En Windows</text>
+<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956 966 976 986 996 1006" y="112" fill="#e3ecf8" xml:space="preserve"> Pasa de tu idea al plan y a la siguiente tarea. También</text>
 <rect x="1046" y="96" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="112" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="116" width="10" height="20" fill="#111e30"/>
 <text x="16" y="132" fill="#435d7a" xml:space="preserve">│</text>
-<rect x="26" y="116" width="410" height="20" fill="#111e30"/>
-<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226" y="132" fill="#e3ecf8" xml:space="preserve">  Instalar requisitos</text>
+<rect x="26" y="116" width="410" height="20" fill="#81b4ff"/>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246" y="132" fill="#0b1423" xml:space="preserve" font-weight="bold">› Asistente de proyecto</text>
 <rect x="436" y="116" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="132" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="116" width="590" height="20" fill="#111e30"/>
-<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806" y="132" fill="#e3ecf8" xml:space="preserve"> x64 prepara Git y Python si faltan.</text>
+<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736" y="132" fill="#e3ecf8" xml:space="preserve"> puedes practicar sin cuenta.</text>
 <rect x="1046" y="116" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="132" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="136" width="10" height="20" fill="#111e30"/>
 <text x="16" y="152" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="26" y="136" width="410" height="20" fill="#111e30"/>
-<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176" y="152" fill="#e3ecf8" xml:space="preserve">  Abrir proyecto</text>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206" y="152" fill="#e3ecf8" xml:space="preserve">  Configurar mis IA</text>
 <rect x="436" y="136" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="152" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="136" width="590" height="20" fill="#111e30"/>
@@ -68,7 +68,7 @@
 <rect x="16" y="156" width="10" height="20" fill="#111e30"/>
 <text x="16" y="172" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="26" y="156" width="410" height="20" fill="#111e30"/>
-<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176" y="172" fill="#e3ecf8" xml:space="preserve">  Nuevo proyecto</text>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246" y="172" fill="#e3ecf8" xml:space="preserve">  Detectar compiladores</text>
 <rect x="436" y="156" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="172" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="156" width="10" height="20" fill="#111e30"/>
@@ -79,27 +79,28 @@
 <text x="1046" y="172" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="176" width="10" height="20" fill="#111e30"/>
 <text x="16" y="192" fill="#435d7a" xml:space="preserve">│</text>
-<rect x="26" y="176" width="410" height="20" fill="#81b4ff"/>
-<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246 256 266 276 286 296 306 316" y="192" fill="#0b1423" xml:space="preserve" font-weight="bold">› Instalar base y herramientas</text>
+<rect x="26" y="176" width="410" height="20" fill="#111e30"/>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246" y="192" fill="#e3ecf8" xml:space="preserve">  Instalar compiladores</text>
 <rect x="436" y="176" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="192" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="176" width="590" height="20" fill="#111e30"/>
-<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946" y="192" fill="#e3ecf8" xml:space="preserve"> Abre la carpeta principal del juego. Confirma las</text>
+<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956 966 976" y="192" fill="#e3ecf8" xml:space="preserve"> Atajo P. Elige una IA, conversa y pide que guarde el</text>
 <rect x="1046" y="176" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="192" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="196" width="10" height="20" fill="#111e30"/>
 <text x="16" y="212" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="26" y="196" width="410" height="20" fill="#111e30"/>
-<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236" y="212" fill="#e3ecf8" xml:space="preserve">  Diagnóstico completo</text>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226" y="212" fill="#e3ecf8" xml:space="preserve">  Instalar requisitos</text>
 <rect x="436" y="196" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="212" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="196" width="590" height="20" fill="#111e30"/>
-<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846" y="212" fill="#e3ecf8" xml:space="preserve"> descargas solo si confías en su código.</text>
+<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816" y="212" fill="#e3ecf8" xml:space="preserve"> plan. Cierra el cliente para volver.</text>
 <rect x="1046" y="196" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="212" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="216" width="10" height="20" fill="#111e30"/>
 <text x="16" y="232" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="26" y="216" width="410" height="20" fill="#111e30"/>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176" y="232" fill="#e3ecf8" xml:space="preserve">  Abrir proyecto</text>
 <rect x="436" y="216" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="232" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="216" width="590" height="20" fill="#111e30"/>
@@ -108,6 +109,7 @@
 <rect x="16" y="236" width="10" height="20" fill="#111e30"/>
 <text x="16" y="252" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="26" y="236" width="410" height="20" fill="#111e30"/>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176" y="252" fill="#e3ecf8" xml:space="preserve">  Nuevo proyecto</text>
 <rect x="436" y="236" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="252" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="236" width="10" height="20" fill="#111e30"/>
@@ -119,18 +121,21 @@
 <rect x="16" y="256" width="10" height="20" fill="#111e30"/>
 <text x="16" y="272" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="26" y="256" width="410" height="20" fill="#111e30"/>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246 256 266 276 286 296 306 316" y="272" fill="#e3ecf8" xml:space="preserve">  Instalar base y herramientas</text>
 <rect x="436" y="256" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="272" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="256" width="590" height="20" fill="#111e30"/>
-<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946" y="272" fill="#e3ecf8" xml:space="preserve"> Descarga y escribe archivos · Puede usar internet</text>
+<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956" y="272" fill="#e3ecf8" xml:space="preserve"> Puede abrir una IA y cambiar archivos · Puede usar</text>
 <rect x="1046" y="256" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="272" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="276" width="10" height="20" fill="#111e30"/>
 <text x="16" y="292" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="26" y="276" width="410" height="20" fill="#111e30"/>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236" y="292" fill="#e3ecf8" xml:space="preserve">  Diagnóstico completo</text>
 <rect x="436" y="276" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="292" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="276" width="590" height="20" fill="#111e30"/>
+<text x="456 466 476 486 496 506 516 526 536" y="292" fill="#e3ecf8" xml:space="preserve"> internet</text>
 <rect x="1046" y="276" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="292" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="296" width="10" height="20" fill="#111e30"/>
@@ -138,10 +143,7 @@
 <rect x="26" y="296" width="410" height="20" fill="#111e30"/>
 <rect x="436" y="296" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="312" fill="#435d7a" xml:space="preserve">││</text>
-<rect x="456" y="296" width="10" height="20" fill="#111e30"/>
-<rect x="466" y="296" width="70" height="20" fill="#111e30"/>
-<text x="466 476 486 496 506 516 526" y="312" fill="#81b4ff" xml:space="preserve" font-weight="bold">Después</text>
-<rect x="536" y="296" width="510" height="20" fill="#111e30"/>
+<rect x="456" y="296" width="590" height="20" fill="#111e30"/>
 <rect x="1046" y="296" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="312" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="316" width="10" height="20" fill="#111e30"/>
@@ -149,8 +151,10 @@
 <rect x="26" y="316" width="410" height="20" fill="#111e30"/>
 <rect x="436" y="316" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="332" fill="#435d7a" xml:space="preserve">││</text>
-<rect x="456" y="316" width="590" height="20" fill="#111e30"/>
-<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956 966 976 986 996 1006 1016" y="332" fill="#e3ecf8" xml:space="preserve"> Ejecuta Comprobación rápida. Para jugar en Windows, abre</text>
+<rect x="456" y="316" width="10" height="20" fill="#111e30"/>
+<rect x="466" y="316" width="70" height="20" fill="#111e30"/>
+<text x="466 476 486 496 506 516 526" y="332" fill="#81b4ff" xml:space="preserve" font-weight="bold">Después</text>
+<rect x="536" y="316" width="510" height="20" fill="#111e30"/>
 <rect x="1046" y="316" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="332" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="336" width="10" height="20" fill="#111e30"/>
@@ -159,7 +163,7 @@
 <rect x="436" y="336" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="352" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="336" width="590" height="20" fill="#111e30"/>
-<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596" y="352" fill="#e3ecf8" xml:space="preserve"> Roblox Studio.</text>
+<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956 966 976 986 996" y="352" fill="#e3ecf8" xml:space="preserve"> Revisa el plan y decide si quieres aplicar las tareas.</text>
 <rect x="1046" y="336" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="352" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="356" width="10" height="20" fill="#111e30"/>
@@ -168,6 +172,7 @@
 <rect x="436" y="356" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="372" fill="#435d7a" xml:space="preserve">││</text>
 <rect x="456" y="356" width="590" height="20" fill="#111e30"/>
+<text x="456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846" y="372" fill="#e3ecf8" xml:space="preserve"> Puedes volver a P en cualquier momento.</text>
 <rect x="1046" y="356" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="372" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="376" width="10" height="20" fill="#111e30"/>
@@ -175,10 +180,7 @@
 <rect x="26" y="376" width="410" height="20" fill="#111e30"/>
 <rect x="436" y="376" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="392" fill="#435d7a" xml:space="preserve">││</text>
-<rect x="456" y="376" width="10" height="20" fill="#111e30"/>
-<rect x="466" y="376" width="300" height="20" fill="#111e30"/>
-<text x="466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756" y="392" fill="#a4bbd4" xml:space="preserve" font-weight="bold">harness deps --install --tools</text>
-<rect x="766" y="376" width="280" height="20" fill="#111e30"/>
+<rect x="456" y="376" width="590" height="20" fill="#111e30"/>
 <rect x="1046" y="376" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="392" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="396" width="10" height="20" fill="#111e30"/>
@@ -186,7 +188,10 @@
 <rect x="26" y="396" width="410" height="20" fill="#111e30"/>
 <rect x="436" y="396" width="20" height="20" fill="#111e30"/>
 <text x="436 446" y="412" fill="#435d7a" xml:space="preserve">││</text>
-<rect x="456" y="396" width="590" height="20" fill="#111e30"/>
+<rect x="456" y="396" width="10" height="20" fill="#111e30"/>
+<rect x="466" y="396" width="130" height="20" fill="#111e30"/>
+<text x="466 476 486 496 506 516 526 536 546 556 566 576 586" y="412" fill="#a4bbd4" xml:space="preserve" font-weight="bold">harness start</text>
+<rect x="596" y="396" width="450" height="20" fill="#111e30"/>
 <rect x="1046" y="396" width="10" height="20" fill="#111e30"/>
 <text x="1046" y="412" fill="#435d7a" xml:space="preserve">│</text>
 <rect x="16" y="416" width="10" height="20" fill="#111e30"/>

@@ -140,6 +140,11 @@ pub(super) fn manifests(
             if !metadata.is_file() {
                 continue;
             }
+            // The Roblox template ships its optional terminal UI as source.
+            // Playing, testing and building Luau do not require compiling it.
+            if files.contains_key(&Kit::Roblox) && path == root.join("tui/main.rs") {
+                continue;
+            }
             let relative = || {
                 clean(&path.strip_prefix(root).unwrap_or(&path).to_string_lossy())
                     .replace('\\', "/")

@@ -3,7 +3,7 @@
 mod read;
 mod review;
 mod roblox;
-pub use review::review;
+pub use review::{review, verify_ready};
 
 use crate::{
     install, journal,

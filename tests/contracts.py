@@ -72,7 +72,7 @@ def main():
             current = config.read_text(encoding="utf-8")
             assert 'TEST_CMD=""' in current
             config.write_bytes(current.replace('TEST_CMD=""', 'TEST_CMD="echo ok > win-test.txt"').encode())
-        run(app, "check")
+        run(app, "supervise", "check", "--timeout", "300")
         if os.name == "nt":
             assert (app / "win-test.txt").read_text().strip() == "ok"
         assert run(app, "route", parsed=True)["advisory"]
@@ -109,10 +109,13 @@ def main():
         assert "RBX-001" in run(game, "brief", "RBX-001")
         assert "tools" in run(game, "team", "doctor", parsed=True)
         native(game)
+        detected = run(game, "compilers", "--json", parsed=True)
+        assert {r["id"] for r in detected["requirements"]} == {"base", "roblox"}, detected
         if os.name == "nt":
-            run(game, "deps", "--install", "--tools", "--yes")
+            run(game, "compilers", "--install", "--yes")
+            assert run(game, "compilers", "--json", parsed=True)["ready"]
             assert list((game / ".rbx").rglob("rojo.exe"))
-            run(game, "python", "harness.py", "build")
+            run(game, "supervise", "build", "--timeout", "300")
             place = game / "build" / "game.rbxlx"
             assert place.stat().st_size > 100 and b"<roblox" in place.read_bytes()[:256]
             print("Roblox tools + build/game.rbxlx OK", flush=True)

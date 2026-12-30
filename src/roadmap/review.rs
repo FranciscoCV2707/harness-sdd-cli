@@ -189,10 +189,12 @@ from pathlib import Path
 root = Path.cwd()
 sys.path.insert(0, str(root))
 from tools.rbx import gameplan, quality
-gameplan.require(root)
-quality.validate_approval(root / 'specs' / sys.argv[1] / 'requirements.md')
 board = quality.backlog()
-next(r for r in board if r['name']==sys.argv[1])['status']='spec_ready'
+row = next(r for r in board if r['name']==sys.argv[1])
+if row['status'] not in ('pending', 'spec_ready'):
+    raise ValueError('La tarea ya no se puede habilitar')
+row['status'] = 'spec_ready'
+gameplan.require(root, row)
 quality.verify_graph(board)"#,
                 slug,
             ]);
@@ -283,24 +285,95 @@ fn transition(
     };
     let updated = enable(original, slug)?;
     validate(p, slug)?;
-    save_board(p, original, &updated, || {
+    save_board(p, original, &updated, || unchanged(p, slug, docs, before))
+}
+
+fn requirements(text: &str) -> Result<()> {
+    ensure!(
+        status(text) == Some("approved") && signed(text),
+        "Revisa el encabezado y la casilla con fecha en requirements.md"
+    );
+    ensure!(
+        text.lines().any(|line| line
+            .trim_start()
+            .strip_prefix(['-', '*'])
+            .and_then(|s| s.trim_start().strip_prefix("**R"))
+            .is_some_and(|s| s.starts_with(|c: char| c.is_ascii_digit()))),
+        "Faltan requisitos medibles. Define requisitos numerados como R1 en requirements.md"
+    );
+    Ok(())
+}
+
+fn blocked(task: &Value, rows: &[Value]) -> bool {
+    task["depends_on"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|dep| {
+            !rows
+                .iter()
+                .any(|r| r["name"] == *dep && r["status"] == "done")
+        })
+}
+
+fn unchanged(p: &Project, slug: &str, docs: &[String], before: &[Vec<u8>]) -> Result<()> {
+    ensure!(
+        documents(p, slug)? == docs,
+        "Cambió la especificación. Revísala de nuevo"
+    );
+    if p.kind == Kind::Sdd {
         ensure!(
-            documents(p, slug)? == docs,
-            "Cambió la especificación. Revísala de nuevo"
+            decisions(p, false)? == before,
+            "Cambiaron las decisiones de diseño. Revisa de nuevo"
         );
-        if p.kind == Kind::Sdd {
-            ensure!(
-                decisions(p, false)? == before,
-                "Cambiaron las decisiones de diseño. Revisa de nuevo"
-            );
-        } else {
-            ensure!(
-                approved(p),
-                "El plan del juego ya no tiene la aprobación requerida"
-            );
-        }
-        Ok(())
-    })
+    } else {
+        ensure!(
+            approved(p),
+            "El plan del juego ya no tiene la aprobación requerida"
+        );
+    }
+    Ok(())
+}
+
+/// Called after confirming trust in this folder. The board alone is never
+/// evidence of an approval. Recheck the native gates before starting a client.
+pub fn verify_ready(p: &Project, slug: &str) -> Result<()> {
+    let slug = crate::team::id(slug)?;
+    let original = read::bytes(&p.root.join(BOARD))?;
+    let data = read::parse(&original, BOARD)?;
+    let rows = data.as_array().context("Revisa el tablero")?;
+    read::board(rows)?;
+    let task = rows
+        .iter()
+        .find(|r| r["name"] == slug && r["status"] == "spec_ready")
+        .context("La tarea necesita una especificación aprobada. Usa harness review")?;
+    ensure!(
+        !blocked(task, rows),
+        "Primero termina las dependencias de esta tarea"
+    );
+    ensure!(
+        !rows.iter().any(|r| r["status"] == "in_progress"),
+        "Ya hay otra tarea en curso"
+    );
+    let docs =
+        documents(p, slug).with_context(|| format!("Comprueba los documentos en specs/{slug}/"))?;
+    requirements(&docs[0])?;
+    let before = if p.kind == Kind::Sdd {
+        decisions(p, false)?
+    } else {
+        ensure!(
+            approved(p),
+            "Primero revisa el diseño del juego con harness roadmap"
+        );
+        Vec::new()
+    };
+    validate(p, slug)?;
+    unchanged(p, slug, &docs, &before)?;
+    ensure!(
+        read::bytes(&p.root.join(BOARD))? == original,
+        "Cambió el tablero durante la revisión"
+    );
+    Ok(())
 }
 
 pub fn review(p: &Project) -> Result<i32> {
@@ -346,6 +419,10 @@ pub fn review(p: &Project) -> Result<i32> {
         }
     };
     if !path.try_exists()? {
+        if p.kind == Kind::Sdd {
+            // The SDD template requires these decisions before the first spec.
+            decisions(p, true)?;
+        }
         let id = if p.kind == Kind::Roblox {
             task["external_id"].as_str().unwrap_or(slug)
         } else {
@@ -356,16 +433,7 @@ pub fn review(p: &Project) -> Result<i32> {
     }
     let mut docs = documents(p, slug)?;
     show(&docs);
-    if task["depends_on"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|dep| {
-            !rows
-                .iter()
-                .any(|r| r["name"] == *dep && r["status"] == "done")
-        })
-    {
+    if blocked(task, rows) {
         println!(
             "Primero termina las dependencias de esta tarea · {}",
             task["depends_on"]
@@ -393,18 +461,7 @@ pub fn review(p: &Project) -> Result<i32> {
         docs = documents(p, slug)?;
         show(&docs);
     }
-    ensure!(
-        status(&docs[0]) == Some("approved") && signed(&docs[0]),
-        "La tarea sigue pendiente. Revisa el encabezado y la casilla con fecha en requirements.md"
-    );
-    ensure!(
-        docs[0].lines().any(|line| line
-            .trim_start()
-            .strip_prefix(['-', '*'])
-            .and_then(|s| s.trim_start().strip_prefix("**R"))
-            .is_some_and(|s| s.starts_with(|c: char| c.is_ascii_digit()))),
-        "Faltan requisitos medibles. Define requisitos numerados como R1 en requirements.md"
-    );
+    requirements(&docs[0])?;
     println!("\nEl proyecto ejecutará sus controles y, si pasan, la CLI cambiará solo esta tarea de pending a spec_ready. No se iniciará un agente.");
     let phrase = format!("HABILITAR {slug}");
     if ask(&format!(
@@ -451,5 +508,30 @@ mod tests {
         let updated = enable(sample.as_bytes(), "b").unwrap();
         assert_eq!(updated, expected.as_bytes());
         assert!(enable(&updated, "b").is_err());
+    }
+
+    #[test]
+    fn spec_ready_alone_does_not_grant_authorization() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let folder = root.join("specs/primera");
+        fs::create_dir_all(&folder)?;
+        for name in DOCUMENTS {
+            fs::write(folder.join(name), "Propuesta pendiente\n")?;
+        }
+        let original = r#"[{"id":1,"name":"primera","status":"spec_ready"}]"#;
+        fs::write(root.join(BOARD), original)?;
+        for kind in [Kind::Sdd, Kind::Roblox] {
+            let project = Project {
+                root: root.to_owned(),
+                kind,
+                power: None,
+            };
+            let err = verify_ready(&project, "primera").unwrap_err();
+            assert!(err.to_string().contains("casilla con fecha"));
+            assert!(verify_ready(&project, "../primera").is_err());
+            assert_eq!(fs::read_to_string(root.join(BOARD))?, original);
+        }
+        Ok(())
     }
 }

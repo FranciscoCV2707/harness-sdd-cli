@@ -1,0 +1,207 @@
+<svg viewBox="0 0 1072 512" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="16">
+<title>Panel de Harness SDD CLI 3.2.0</title>
+<rect width="100%" height="100%" fill="#0b1423" rx="12"/>
+<rect x="26" y="36" width="110" height="20" fill="#46dcca"/>
+<text x="26 36 46 56 66 76 86 96 106" y="52" fill="#0b1423" xml:space="preserve" font-weight="bold">  HARNESS</text>
+<text x="136 146 156 166 176 186 196 206 216 226 236 246 256 266 276 286 296" y="52" fill="#a4bbd4" xml:space="preserve" font-weight="bold">  SDD   /   3.2.0</text>
+<text x="336 346 356 366 376 386" y="52" fill="#e3ecf8" xml:space="preserve" font-weight="bold">Inicio</text>
+<rect x="26" y="76" width="10" height="20" fill="#111e30"/>
+<text x="26" y="92" fill="#435d7a" xml:space="preserve">╭</text>
+<rect x="36" y="76" width="180" height="20" fill="#111e30"/>
+<text x="36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196" y="92" fill="#81b4ff" xml:space="preserve" font-weight="bold"> Elige una opción</text>
+<rect x="216" y="76" width="240" height="20" fill="#111e30"/>
+<text x="216 226 236 246 256 266 276 286 296 306 316 326 336 346 356 366 376 386 396 406 416 426 436 446" y="92" fill="#435d7a" xml:space="preserve">───────────────────────╮</text>
+<rect x="466" y="76" width="10" height="20" fill="#111e30"/>
+<text x="466" y="92" fill="#435d7a" xml:space="preserve">╭</text>
+<rect x="476" y="76" width="150" height="20" fill="#111e30"/>
+<text x="476 486 496 506 516 526 536 546 556 566 576 586 596 606" y="92" fill="#81b4ff" xml:space="preserve" font-weight="bold"> Cómo funciona</text>
+<rect x="626" y="76" width="420" height="20" fill="#111e30"/>
+<text x="626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956 966 976 986 996 1006 1016 1026 1036" y="92" fill="#435d7a" xml:space="preserve">─────────────────────────────────────────╮</text>
+<rect x="26" y="96" width="10" height="20" fill="#111e30"/>
+<text x="26" y="112" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="96" width="410" height="20" fill="#46dcca"/>
+<text x="36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246 256 266" y="112" fill="#0b1423" xml:space="preserve" font-weight="bold"> ›  Empezar con una idea</text>
+<rect x="446" y="96" width="10" height="20" fill="#111e30"/>
+<text x="446" y="112" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="96" width="10" height="20" fill="#111e30"/>
+<text x="466" y="112" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="96" width="10" height="20" fill="#111e30"/>
+<rect x="486" y="96" width="200" height="20" fill="#111e30"/>
+<text x="486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676" y="112" fill="#46dcca" xml:space="preserve" font-weight="bold">Empezar con una idea</text>
+<rect x="686" y="96" width="350" height="20" fill="#111e30"/>
+<rect x="1036" y="96" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="112" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="116" width="10" height="20" fill="#111e30"/>
+<text x="26" y="132" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="116" width="410" height="20" fill="#111e30"/>
+<text x="36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206" y="132" fill="#e3ecf8" xml:space="preserve">    Nuevo proyecto</text>
+<rect x="446" y="116" width="10" height="20" fill="#111e30"/>
+<text x="446" y="132" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="116" width="10" height="20" fill="#111e30"/>
+<text x="466" y="132" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="116" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="116" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="132" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="136" width="10" height="20" fill="#111e30"/>
+<text x="26" y="152" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="136" width="410" height="20" fill="#111e30"/>
+<text x="36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206" y="152" fill="#e3ecf8" xml:space="preserve">    Abrir proyecto</text>
+<rect x="446" y="136" width="10" height="20" fill="#111e30"/>
+<text x="446" y="152" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="136" width="10" height="20" fill="#111e30"/>
+<text x="466" y="152" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="136" width="560" height="20" fill="#111e30"/>
+<text x="476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956 966 976 986 996" y="152" fill="#e3ecf8" xml:space="preserve"> Empieza desde cero. Elige una IA, cuéntale tu idea y</text>
+<rect x="1036" y="136" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="152" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="156" width="10" height="20" fill="#111e30"/>
+<text x="26" y="172" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="156" width="410" height="20" fill="#111e30"/>
+<text x="36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216" y="172" fill="#e3ecf8" xml:space="preserve">    Preparar equipo</text>
+<rect x="446" y="156" width="10" height="20" fill="#111e30"/>
+<text x="446" y="172" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="156" width="10" height="20" fill="#111e30"/>
+<text x="466" y="172" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="156" width="560" height="20" fill="#111e30"/>
+<text x="476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816" y="172" fill="#e3ecf8" xml:space="preserve"> revisa el plan antes de programar.</text>
+<rect x="1036" y="156" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="172" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="176" width="10" height="20" fill="#111e30"/>
+<text x="26" y="192" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="176" width="410" height="20" fill="#111e30"/>
+<text x="36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186" y="192" fill="#e3ecf8" xml:space="preserve">    Cómo empezar</text>
+<rect x="446" y="176" width="10" height="20" fill="#111e30"/>
+<text x="446" y="192" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="176" width="10" height="20" fill="#111e30"/>
+<text x="466" y="192" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="176" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="176" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="192" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="196" width="10" height="20" fill="#111e30"/>
+<text x="26" y="212" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="196" width="410" height="20" fill="#111e30"/>
+<text x="36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246 256 266 276 286 296 306 316" y="212" fill="#e3ecf8" xml:space="preserve">    Importar aplicación a SDD</text>
+<rect x="446" y="196" width="10" height="20" fill="#111e30"/>
+<text x="446" y="212" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="196" width="10" height="20" fill="#111e30"/>
+<text x="466" y="212" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="196" width="10" height="20" fill="#111e30"/>
+<rect x="486" y="196" width="140" height="20" fill="#111e30"/>
+<text x="486 496 506 516 526 536 546 556 566 576 586 596 606 616" y="212" fill="#f3c36f" xml:space="preserve" font-weight="bold">Siguiente paso</text>
+<rect x="626" y="196" width="410" height="20" fill="#111e30"/>
+<rect x="1036" y="196" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="212" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="216" width="10" height="20" fill="#111e30"/>
+<text x="26" y="232" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="216" width="410" height="20" fill="#111e30"/>
+<text x="36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246 256" y="232" fill="#e3ecf8" xml:space="preserve">    Todos los recientes</text>
+<rect x="446" y="216" width="10" height="20" fill="#111e30"/>
+<text x="446" y="232" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="216" width="10" height="20" fill="#111e30"/>
+<text x="466" y="232" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="216" width="10" height="20" fill="#111e30"/>
+<rect x="486" y="216" width="520" height="20" fill="#111e30"/>
+<text x="486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956 966 976 986 996" y="232" fill="#a4bbd4" xml:space="preserve">Pulsa Intro. Puedes usar una sola cuenta o practicar</text>
+<rect x="1006" y="216" width="30" height="20" fill="#111e30"/>
+<rect x="1036" y="216" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="232" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="236" width="10" height="20" fill="#111e30"/>
+<text x="26" y="252" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="236" width="410" height="20" fill="#111e30"/>
+<text x="36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236" y="252" fill="#e3ecf8" xml:space="preserve">    Configurar mis IA</text>
+<rect x="446" y="236" width="10" height="20" fill="#111e30"/>
+<text x="446" y="252" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="236" width="10" height="20" fill="#111e30"/>
+<text x="466" y="252" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="236" width="10" height="20" fill="#111e30"/>
+<rect x="486" y="236" width="410" height="20" fill="#111e30"/>
+<text x="486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886" y="252" fill="#a4bbd4" xml:space="preserve">sin IA. Te guiaré hasta la primera tarea.</text>
+<rect x="896" y="236" width="140" height="20" fill="#111e30"/>
+<rect x="1036" y="236" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="252" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="256" width="10" height="20" fill="#111e30"/>
+<text x="26" y="272" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="256" width="410" height="20" fill="#111e30"/>
+<rect x="446" y="256" width="10" height="20" fill="#111e30"/>
+<text x="446" y="272" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="256" width="10" height="20" fill="#111e30"/>
+<text x="466" y="272" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="256" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="256" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="272" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="276" width="10" height="20" fill="#111e30"/>
+<text x="26" y="292" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="276" width="410" height="20" fill="#111e30"/>
+<rect x="446" y="276" width="10" height="20" fill="#111e30"/>
+<text x="446" y="292" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="276" width="10" height="20" fill="#111e30"/>
+<text x="466" y="292" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="276" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="276" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="292" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="296" width="10" height="20" fill="#111e30"/>
+<text x="26" y="312" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="296" width="410" height="20" fill="#111e30"/>
+<rect x="446" y="296" width="10" height="20" fill="#111e30"/>
+<text x="446" y="312" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="296" width="10" height="20" fill="#111e30"/>
+<text x="466" y="312" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="296" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="296" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="312" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="316" width="10" height="20" fill="#111e30"/>
+<text x="26" y="332" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="316" width="410" height="20" fill="#111e30"/>
+<rect x="446" y="316" width="10" height="20" fill="#111e30"/>
+<text x="446" y="332" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="316" width="10" height="20" fill="#111e30"/>
+<text x="466" y="332" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="316" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="316" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="332" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="336" width="10" height="20" fill="#111e30"/>
+<text x="26" y="352" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="336" width="410" height="20" fill="#111e30"/>
+<rect x="446" y="336" width="10" height="20" fill="#111e30"/>
+<text x="446" y="352" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="336" width="10" height="20" fill="#111e30"/>
+<text x="466" y="352" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="336" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="336" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="352" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="356" width="10" height="20" fill="#111e30"/>
+<text x="26" y="372" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="356" width="410" height="20" fill="#111e30"/>
+<rect x="446" y="356" width="10" height="20" fill="#111e30"/>
+<text x="446" y="372" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="356" width="10" height="20" fill="#111e30"/>
+<text x="466" y="372" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="356" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="356" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="372" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="376" width="10" height="20" fill="#111e30"/>
+<text x="26" y="392" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="376" width="410" height="20" fill="#111e30"/>
+<rect x="446" y="376" width="10" height="20" fill="#111e30"/>
+<text x="446" y="392" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="376" width="10" height="20" fill="#111e30"/>
+<text x="466" y="392" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="376" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="376" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="392" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="396" width="10" height="20" fill="#111e30"/>
+<text x="26" y="412" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="36" y="396" width="410" height="20" fill="#111e30"/>
+<rect x="446" y="396" width="10" height="20" fill="#111e30"/>
+<text x="446" y="412" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="466" y="396" width="10" height="20" fill="#111e30"/>
+<text x="466" y="412" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="476" y="396" width="560" height="20" fill="#111e30"/>
+<rect x="1036" y="396" width="10" height="20" fill="#111e30"/>
+<text x="1036" y="412" fill="#435d7a" xml:space="preserve">│</text>
+<rect x="26" y="416" width="430" height="20" fill="#111e30"/>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246 256 266 276 286 296 306 316 326 336 346 356 366 376 386 396 406 416 426 436 446" y="432" fill="#435d7a" xml:space="preserve">╰─────────────────────────────────────────╯</text>
+<rect x="466" y="416" width="580" height="20" fill="#111e30"/>
+<text x="466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676 686 696 706 716 726 736 746 756 766 776 786 796 806 816 826 836 846 856 866 876 886 896 906 916 926 936 946 956 966 976 986 996 1006 1016 1026 1036" y="432" fill="#435d7a" xml:space="preserve">╰────────────────────────────────────────────────────────╯</text>
+<text x="26 36 46 56 66 76 86 96 106 116 126 136 146 156 166 176 186 196 206 216 226 236 246 256 266 276 286 296 306 316 326 336 346 356 366 376 386 396 406 416 426 436 446 456 466 476 486 496 506 516 526 536 546 556 566 576 586 596 606 616 626 636 646 656 666 676" y="452" fill="#46dcca" xml:space="preserve" font-weight="bold">  ↑ ↓  Elegir     Intro o clic  Abrir     Esc  Volver     q  Salir</text>
+</svg>

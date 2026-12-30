@@ -153,6 +153,11 @@ impl Program {
             paths.push(home.join(".antigravity/bin"));
             paths.push(home.join(".cargo/bin"));
         }
+        #[cfg(windows)]
+        if let Some(local) = env::var_os("LOCALAPPDATA") {
+            paths.push(PathBuf::from(local).join("Microsoft/WinGet/Links"));
+        }
+        paths.retain(|p| p.is_absolute());
         paths.retain(|p| p.canonicalize().is_ok_and(|d| !root.ignores(&d)));
         #[cfg(windows)]
         if let Some(appdata) = env::var_os("APPDATA") {
@@ -407,6 +412,7 @@ pub fn choose(base: &Path, allow_manual: bool) -> Result<Pick> {
                 a.bin(),
                 a.url()
             );
+            super::install_client::offer(a)?;
             super::pause()?;
             continue;
         };

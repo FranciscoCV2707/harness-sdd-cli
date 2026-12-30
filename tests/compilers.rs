@@ -113,6 +113,7 @@ fn scaffold_and_roblox_stay_separate_from_internal_harness_files() -> std::io::R
         "from pathlib import Path\nPath('executed').touch()\n",
     )?;
     fs::create_dir_all(root.join("tools/rbx"))?;
+    file(root, "tui/main.rs", "fn main() {}")?;
     let data = report(root);
     assert_eq!(ids(&data), BTreeSet::from(["base", "roblox"]));
     assert_eq!(data["ready"], false);

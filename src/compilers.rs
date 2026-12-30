@@ -207,7 +207,15 @@ impl Plan {
         if !self.has_app() {
             println!("Aún no encontré un lenguaje de aplicación. Crea el primer archivo o usa -C RUTA y repite harness compilers.");
         } else if self.missing().is_empty() && self.warnings.is_empty() {
-            println!("Herramientas encontradas. Sigue las pruebas de ARRANQUE.md o revisa harness doctor.");
+            if self.requirements.contains_key(&Kit::Roblox) {
+                println!("Herramientas encontradas. Después de revisar el diseño, usa harness supervise build para generar el juego.");
+            } else if self.root.join("ARRANQUE.md").is_file() {
+                println!("Herramientas encontradas. Sigue las pruebas de ARRANQUE.md y configura las del proyecto con harness setup.");
+            } else {
+                println!(
+                    "Herramientas encontradas. Revisa cómo se ejecutan las pruebas de tu proyecto."
+                );
+            }
         }
     }
 }

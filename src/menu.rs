@@ -83,6 +83,7 @@ pub enum Effect {
     Download,
     Live,
     Account,
+    Guided,
 }
 
 impl Effect {
@@ -97,19 +98,25 @@ impl Effect {
             Self::Run => "Ejecuta código del proyecto",
             Self::Download => "Descarga y escribe archivos",
             Self::Live => "Consulta scripts en vivo",
+            Self::Guided => "Puede abrir una IA y cambiar archivos",
             Self::Account => "Puede consultar una sesión",
         }
     }
     pub fn changes(self) -> bool {
         matches!(
             self,
-            Self::Preference | Self::Edit | Self::Run | Self::Download | Self::Session
+            Self::Preference
+                | Self::Edit
+                | Self::Run
+                | Self::Download
+                | Self::Guided
+                | Self::Session
         )
     }
     pub fn network(self) -> bool {
         matches!(
             self,
-            Self::Download | Self::Account | Self::Run | Self::Live
+            Self::Download | Self::Guided | Self::Account | Self::Run | Self::Live
         )
     }
 }

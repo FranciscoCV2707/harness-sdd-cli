@@ -1,23 +1,76 @@
-# Harness SDD CLI 3.1.0
+# Harness SDD CLI 3.2.0
 
-Crea una aplicación con [Harness SDD](https://github.com/AlexisSM377/harness-ssd-template) o un juego con [Roblox SDD Harness](https://github.com/FranciscoCV2707/roblox-sdd-harness). Un mismo panel en español te guía para instalar herramientas, elegir tareas, hacer pruebas y revisar cambios. Puedes empezar en **Windows x64 sin WSL2**, sin cuentas de IA y sin instalar OpenFactory ni Herdr.
+**Empieza con una idea y una sola IA.** Conversa en la terminal, revisa el plan y elige la primera tarea. Harness guarda el trabajo en una carpeta de tu PC. Puedes cerrar la terminal y continuar desde el tablero otro día.
 
-[Descargar para Windows](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.1.0/harness-windows-x86_64.exe) · [Linux y macOS](#instalar-en-linux-wsl2-y-macos) · [Guía del panel](#cómo-usar-el-panel) · [Lista de comandos](#referencia-rápida)
+[Descargar para Windows x64](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.2.0/harness-windows-x86_64.exe) · [Linux y macOS](#instalar-en-linux-wsl2-y-macos) · [Guía con un ejemplo completo](docs/planes.md) · [Referencia rápida](#referencia-rápida)
 
 ## Instalar en Windows
 
-**Si prefieres usar el ratón**, descarga [harness-windows-x86_64.exe](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.1.0/harness-windows-x86_64.exe). Guárdalo en tu carpeta de trabajo y ábrelo. En **Preparar equipo** revisa lo que falta y confirma con `s` e Intro. Después elige **Nuevo proyecto** o **Abrir proyecto**. El menú **Cómo empezar** explica el recorrido.
-
-**Si prefieres usar PowerShell**, estas líneas instalan el comando `harness` para tu usuario y abren el asistente. Puedes [revisar el instalador](install.ps1) antes de ejecutarlo.
+**Si ya tienes el comando `harness`**, abre PowerShell y escribe lo siguiente.
 
 ```powershell
-$script = Invoke-RestMethod https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.1.0/install.ps1
-& ([scriptblock]::Create($script))
-harness deps --install
-harness home
+harness upgrade --apply
+harness --version
+harness start
 ```
 
-Si ya tienes la CLI 3.0.0, ejecuta `harness upgrade --apply`, comprueba `harness --version` y continúa desde `harness deps --install`. Tus proyectos existentes se abren con `harness open RUTA`. La actualización de la CLI conserva las plantillas ya instaladas.
+Comprueba que aparezca `3.2.0`. Actualizar la CLI conserva las plantillas de tus proyectos. Si descargaste un ejecutable suelto, usa el nuevo archivo o el instalador de abajo.
+
+**Si es tu primera vez**, descarga [harness-windows-x86_64.exe](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/download/v3.2.0/harness-windows-x86_64.exe). Guárdalo en una carpeta de trabajo, ábrelo y elige **Empezar con una idea**. No necesitas WSL2, Rust, OpenFactory ni Herdr para abrir el programa.
+
+![Inicio de Harness con la opción para empezar desde cero](docs/inicio.svg)
+
+Para instalar el comando `harness` en tu cuenta de Windows, puedes [revisar el instalador](install.ps1) y ejecutar estas líneas en PowerShell.
+
+```powershell
+$script = Invoke-RestMethod https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.2.0/install.ps1
+& ([scriptblock]::Create($script))
+harness start
+```
+
+## Tu primer proyecto, paso a paso
+
+Imagina que quieres hacer un juego de cocina para dos personas. Solo necesitas seguir este recorrido. Usa las flechas y **Intro** para elegir. Cuando veas `[s/N]`, escribe **s** e Intro para aceptar. Intro solo cancela esa decisión.
+
+1. **Elige una IA.** Si ya usas Codex, elígelo e inicia sesión con ChatGPT en el cliente oficial. Si falta el programa, en Windows x64 puedes aceptar instalarlo con WinGet o seguir el enlace oficial. Si WinGet te pide reabrir la terminal, repite `harness start`. Para conocer el flujo sin usar cuota, elige **Seguir sin IA** y acepta el ejemplo.
+2. **Crea la carpeta.** Elige **Roblox** y escribe una ruta nueva como `MiCocina`. Para una aplicación elige Web, Escritorio, Móvil o Rust. **Personalizado** empieza con SDD vacío. Revisa el destino y las herramientas propuestas. Puedes planear aunque aplaces las descargas de compiladores.
+3. **Habla con tu IA.** Escribe tu idea o pulsa Intro para explicarla durante la conversación. Confirma que tienes cuota incluida. Se abre el cliente en esa terminal. Puedes hacerle preguntas y corregir el alcance antes de continuar.
+4. **Recoge el plan.** Cuando estés conforme, dile **«Guarda el plan»**. Espera a que escriba `PLAN.harness.json` y sal del cliente con su opción de salir. Mantén abierta la terminal. Harness lee el archivo y te muestra tareas, dependencias y pruebas. No tienes que copiar la conversación ni redactar JSON.
+5. **Revisa y aplica.** Acepta solo las tareas que quieres incorporar como pendientes. Si necesitas cambios, cancela y vuelve a **Planear con IA**. En Roblox hay una decisión adicional para aprobar el diseño del juego. Puedes aplazarla sin perder el plan.
+6. **Define una tarea.** Acepta abrir la primera con la misma IA o pulsa **P** (Mayús + p) en el tablero y confirma con **s**. Elige **Trabajar en una tarea → Definir**. Esta vez la IA entra en tu proyecto real para preparar los requisitos y las pruebas. Las aprobaciones son tuyas.
+7. **Autoriza y prueba.** Desde **P → Revisar especificación** lee los documentos. Si estás de acuerdo, completa la aprobación y la fecha en tu editor. En Windows se ofrece el Bloc de notas. Escribe la frase que muestra la CLI. Vuelve a **Trabajar en una tarea → Programar** y después a **Verificar resultado**. La [guía de decisiones y pruebas](docs/planes.md) explica cada archivo.
+
+Puedes empezar la conversación con este mensaje.
+
+> Quiero crear un juego cooperativo de cocina para dos personas en Roblox. Una prepara los pedidos y la otra atiende las mesas. Quiero una partida de cinco minutos. Pregúntame lo que falta y propón tres etapas con una prueba por etapa. Todavía no programes.
+
+**Para continuar mañana**, abre **Abrir proyecto** y selecciona `MiCocina`, o usa `harness -C .\MiCocina start` desde su carpeta contenedora. Si ya estás en la carpeta del proyecto, basta con `harness start`. El asistente sugiere el paso siguiente a partir de los archivos y las tareas. Para otro proyecto, empieza en una carpeta que esté fuera del anterior.
+
+### Qué cuenta elegir
+
+| Si ya usas | Elige en Harness | Qué revisar |
+| --- | --- | --- |
+| ChatGPT | Codex | Inicia sesión con ChatGPT. El asistente rechaza el acceso por clave de API |
+| Claude | Claude Code | Inicia sesión con Claude.ai y comprueba la cuota y el uso adicional |
+| Google | Antigravity CLI | Usa tu cuenta personal en `agy` y comprueba el modelo y la cuota disponibles |
+| OpenCode Go | OpenCode Go | Conecta Go en el cliente, elige un modelo `opencode-go/` incluido y desactiva el uso de saldo y las recargas |
+
+**No necesitas configurar cuatro cuentas.** Puedes cambiar de cliente desde el asistente. Compartirás el plan que autorices. Las conversaciones quedan en cada cliente. `harness ai` te permite elegir una cuenta por separado y `harness ai --json` solo detecta instalaciones.
+
+Harness no compra créditos ni requiere otra suscripción. El cliente de IA puede consumir cuota y tener opciones de cobro propias. Confirma que el modelo está incluido y desactiva el gasto adicional en tu cuenta antes de aceptar. La CLI comprueba la sesión, sin acceso al saldo ni al contrato de facturación. No pegues contraseñas ni claves en el encargo.
+
+La planificación empieza en una carpeta temporal con tu idea y las instrucciones de formato. Harness solicita permiso antes de incluir un plan anterior y solo recoge la propuesta. Esto **no aísla los permisos del cliente**. Revisa sus solicitudes de acceso y evita información confidencial. Al abrir una tarea, el cliente trabaja directamente en tu carpeta. Confirma únicamente en proyectos de confianza.
+
+## Preparar tu equipo
+
+Elige **Preparar herramientas** desde el asistente. También puedes revisar lo que falta sin instalar nada desde la carpeta de tu proyecto.
+
+```powershell
+harness compilers
+harness compilers --install
+```
+
+La segunda orden pide permiso. Detecta Rust, C y C++, CMake, JavaScript y TypeScript, Python, Go, Java, .NET y Roblox. En Windows x64 usa WinGet para los paquetes del sistema y el instalador del juego para las herramientas de Roblox. Puede pedir permisos, aceptar licencias o reiniciar la terminal. Descarga solo lo que reconozca como pendiente. Consulta [qué detecta, qué instala y cómo comprobarlo](docs/compiladores.md).
 
 ### Qué instala cada opción
 
@@ -34,33 +87,29 @@ El instalador de PowerShell verifica SHA-256 antes de reemplazar la CLI y agrega
 
 La CLI descarga [Git para Windows 2.56.1.2](https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2) con Git Bash y [Python 3.13.18](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) cuando hacen falta. Comprueba tamaño y SHA-256 **antes de extraerlos**. Guarda las copias en `%LOCALAPPDATA%\HarnessSDD\runtime`, sin permisos de administrador. Solo las añade al PATH de la CLI y sus procesos. Para usar ese intérprete ejecuta `harness python -V`. Puedes indicar otro directorio absoluto de confianza con `HARNESS_RUNTIME_DIR`.
 
-### Tu primer proyecto
+### Supervisión en Windows nativo
 
-1. Abre `harness home` y elige **Nuevo proyecto**. Si te falta la base, el asistente te ofrece instalarla.
-2. Elige **Web** para una aplicación de ejemplo o **Roblox** para un juego. Escribe el nombre de una carpeta nueva, por ejemplo `MiJuego`. Revisa el origen y el destino antes de aceptar.
-3. En Roblox acepta las herramientas del juego si quieres compilarlo. En el panel pulsa **Tab → Proyecto y tareas → Revisar diseño**. Completa los datos que falten en el borrador. En una aplicación empieza con `ARRANQUE.md` y **Primeros pasos → Configurar pruebas**.
-4. Pulsa **Tab → Pruebas**, elige una comprobación y lee qué hará. Confirma solo en proyectos de confianza. En Roblox puedes ir después a **Git y entrega → Compilar juego** y abrir `build/game.rbxlx` con Studio.
+La CLI ejecuta [SDD](https://github.com/AlexisSM377/harness-ssd-template) con Git Bash y Python de Windows y [Roblox](https://github.com/FranciscoCV2707/roblox-sdd-harness) con Python de Windows. Usa las órdenes de Harness para activar el adaptador. Los scripts originales pueden depender de funciones de Linux cuando se invocan directamente.
 
-Si ya tienes ambos proyectos, puedes instalar la base, las herramientas de Roblox y el editor desde PowerShell. Sustituye `MiJuego` por la ruta real del juego.
+| Quiero… | Orden dentro del proyecto |
+| --- | --- |
+| Probar el proyecto durante un máximo de 15 minutos | `harness supervise check --timeout 900` |
+| Limitar el grupo a 4 GiB de memoria y 20 minutos de CPU acumulada | `harness supervise verify --memory-mib 4096 --cpu-seconds 1200` |
+| Repetir las pruebas al detectar cambios, hasta 60 lecturas | `harness supervise watch --cycles 60 --interval 60` |
+| Crear `build/game.rbxlx` sin publicar el juego | `harness supervise build` |
+| Instalar las herramientas de Roblox y solicitar Studio | `harness deps --install --tools --studio` |
+| Consultar la CI de SDD con GitHub CLI autenticada | `harness monitor --fetch` |
+| Revisar salidas antiguas de SDD sin borrarlas | `harness artifacts` |
 
-```powershell
-harness -C .\MiJuego deps --install --tools --studio
-```
+La supervisión local limita el árbol de procesos y revisa el disco. No envía tareas a IA. En SDD revisa `init.config.sh` y usa `harness setup` para configurar las pruebas de tu aplicación. Si no hay pruebas configuradas, validar la plantilla no demuestra que tu aplicación funcione. Los comandos del proyecto deben funcionar en Windows. Para comprobar una partida abre el archivo en Studio y pulsa **Jugar**.
 
-Para automatizar, `--yes` confirma solo las operaciones indicadas a la CLI. No acepta las condiciones de WinGet por ti. Si una descarga falla, revisa el acceso a `github.com` y `release-assets.githubusercontent.com` y repite el mismo comando. Si falta WinGet, puedes [obtener Studio en Roblox](https://create.roblox.com/).
-
-### Alcance de Windows nativo
-
-- La plantilla general utiliza Bash de Git para Windows y Python de Windows. La CLI evita el `bash.exe` de WSL. Admite crear proyectos, consultar tareas y recursos, planificar, revisar guías y ejecutar pruebas. El uso de CPU se mide durante la consulta y la RAM disponible viene de Windows.
-- En SDD, `check` reserva las plazas de la cuenta durante la comprobación y limita la compilación a un trabajo. Si otra comprobación tiene el bloqueo, termina con código 75. Los modos que requieren el supervisor, el monitor o la gestión de artefactos POSIX y las comprobaciones con `HARNESS_RESOURCE_LOAD_PERCENT` mayor que cero se detienen con aviso. Usa Linux para esos flujos.
-- Los comandos que tú declares en `init.config.sh` deben funcionar en Windows. Los compiladores de cada aplicación, como Cargo para Rust o Node.js para las pruebas web, y los clientes de IA se instalan por separado. El panel y el diagnóstico local no consumen créditos de IA. Las consolas persistentes requieren ConPTY.
-- Roblox ejecuta `harness.py` con Python nativo. Studio es opcional para consultar el tablero y compilar. Publicar o usar servicios externos requiere tus propios permisos.
+Lee la [guía de supervisión](docs/windows-supervision.md) para sesiones largas, límites de recursos, cuotas locales, informes de pruebas, monitor y limpieza. Si falla una descarga, verifica el acceso a `github.com` y `release-assets.githubusercontent.com` y repite la orden. Si falta WinGet, puedes [obtener Studio en Roblox](https://create.roblox.com/).
 
 ## Cómo usar el panel
 
 Pulsa **Tab** para elegir una categoría, **↑ ↓** para moverte e **Intro** para entrar. Cada ficha muestra qué hace, cómo usarla, qué puede cambiar, si necesita internet y qué hacer después. **Esc** retrocede. Para una orden pendiente, **s** confirma. Puedes seleccionar una fila con el ratón y volver a pulsarla para abrirla.
 
-![Panel real de ejemplo con instrucciones y efectos de la instalación de Roblox](docs/panel.svg)
+![El asistente en la categoría Primeros pasos del panel de Roblox](docs/panel.svg)
 
 | Categoría | Cuándo entrar |
 | --- | --- |
@@ -89,18 +138,18 @@ Dentro de una carpeta se elige su guía automáticamente. Fuera de un proyecto s
 ## Instalar en Linux, WSL2 y macOS
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.1.0/install.sh -o install-harness.sh
+curl -fsSL https://raw.githubusercontent.com/FranciscoCV2707/harness-sdd-cli/v3.2.0/install.sh -o install-harness.sh
 sh install-harness.sh
 export PATH="$HOME/.local/bin:$PATH"
 harness --version
 harness
 ```
 
-Si tu terminal no incluye `~/.local/bin`, guarda la línea `export` en `~/.bashrc` o `~/.zshrc`. El instalador selecciona Linux x86-64, macOS Intel o macOS Apple Silicon y comprueba el archivo con SHA-256. En macOS el binario se distribuye sin notarización de Apple. También puedes descargar los [ejecutables y sus sumas de verificación](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/tag/v3.1.0).
+Si tu terminal no incluye `~/.local/bin`, guarda la línea `export` en `~/.bashrc` o `~/.zshrc`. El instalador selecciona Linux x86-64, macOS Intel o macOS Apple Silicon y comprueba el archivo con SHA-256. En macOS el binario se distribuye sin notarización de Apple. También puedes descargar los [ejecutables y sus sumas de verificación](https://github.com/FranciscoCV2707/harness-sdd-cli/releases/tag/v3.2.0).
 
 - Para actualizar el binario de usuario ejecuta `harness upgrade --apply`. Sin `--apply` solo muestra información. No hay actualizaciones automáticas.
-- Para fijar la versión, define `HARNESS_VERSION=v3.1.0` antes de ejecutar el instalador. `HARNESS_BIN_DIR` acepta una ruta absoluta alternativa. Para instalar sin conexión, coloca el binario y su `.sha256` en un directorio de confianza e indica la ruta en `HARNESS_OFFLINE_DIR`.
-- Para compilar desde el código fuente usa Rust estable reciente, 1.101 o posterior en Windows. Ejecuta `cargo install --git https://github.com/FranciscoCV2707/harness-sdd-cli.git --tag v3.1.0 --locked -j 2`.
+- Para fijar la versión, define `HARNESS_VERSION=v3.2.0` antes de ejecutar el instalador. `HARNESS_BIN_DIR` acepta una ruta absoluta alternativa. Para instalar sin conexión, coloca el binario y su `.sha256` en un directorio de confianza e indica la ruta en `HARNESS_OFFLINE_DIR`.
+- Para compilar desde el código fuente usa Rust estable reciente, 1.101 o posterior en Windows. Ejecuta `cargo install --git https://github.com/FranciscoCV2707/harness-sdd-cli.git --tag v3.2.0 --locked -j 2`.
 - En Linux y macOS prepara Git, Bash y Python 3.10 o posterior con tu gestor de paquetes. `harness deps` comprueba su disponibilidad y `harness deps --install --tools` prepara los binarios de Roblox en las plataformas admitidas por tu versión del juego.
 
 ## Crear o abrir un proyecto
@@ -141,6 +190,7 @@ El panel abre en modo local. Revisa los metadatos de cada tablero cada tres segu
 
 | Tecla o gesto | Acción |
 | --- | --- |
+| `P` (Mayús + p) | Planear con una IA, aplicar un plan, continuar una tarea o revisar el resultado |
 | `Ctrl+K`, `Tab`, `?` | Buscar una acción, recorrer el menú o consultar la ayuda |
 | `↑` `↓`, `j` `k`, Intro, Esc | Seleccionar, abrir o volver. `s` confirma una orden pendiente |
 | `n` o clic | Cambiar de proyecto |
@@ -158,7 +208,7 @@ El panel abre en modo local. Revisa los metadatos de cada tablero cada tres segu
 
 La bandeja agrupa avisos repetidos, prioriza bloqueos y distingue tareas en curso de cierres recientes. Una tarea en curso sin cambios en el tablero durante 15 minutos observados genera una señal de revisión. Las pausas largas de la aplicación se descuentan. El silencio no cancela ni reenvía trabajos.
 
-Se conservan hasta 24 proyectos recientes. Usa `harness config` para ver las rutas, los roles y las metas. La configuración visual corresponde al primer proyecto del panel y se guarda al cambiarla en `tui.json` dentro de su directorio de estado. Puedes editar el objeto `keys`, por ejemplo `{"N":"n","T":"t"}`, para añadir atajos de navegación en mayúsculas. `G` y `R` están reservadas. La confianza de `--live` nunca se guarda.
+Se conservan hasta 24 proyectos recientes. Usa `harness config` para ver las rutas, los roles y las metas. La configuración visual corresponde al primer proyecto del panel y se guarda al cambiarla en `tui.json` dentro de su directorio de estado. Puedes editar el objeto `keys`, por ejemplo `{"N":"n","T":"t"}`, para añadir atajos de navegación en mayúsculas. `G`, `R` y `P` están reservadas. La confianza de `--live` nunca se guarda.
 
 ## Terminales que sobreviven al cierre del panel
 
@@ -248,6 +298,11 @@ Usa `-C RUTA` para elegir proyecto. Las rutas relativas de instalación y actual
 
 | Orden después de `harness` | SDD | Roblox |
 | --- | --- | --- |
+| `start`, `ai` | Asistente y elección de cuenta | Asistente y elección de cuenta |
+| `compilers --install` | Herramientas del lenguaje | Base y herramientas del juego |
+| `roadmap`, `roadmap --apply` | Propuesta y alta de tareas pendientes | Propuesta y borradores de diseño y tareas |
+| `review`, `review --check TAREA` | Revisión humana o nueva comprobación de una tarea habilitada | Revisión de la tarea y el diseño aprobado |
+| `supervise check`, `supervise watch` | Verificar una vez o por cambios | Verificar una vez o por cambios |
 | `board --json` | Tareas locales | Tareas locales |
 | `status --json` | Objeto de equipo | Lista de tareas |
 | `snapshot` | Estado JSON esquema 1 | Panel JSON de recursos, plan y agentes |
@@ -281,10 +336,12 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo build --locked --bin harness
 python3 tests/home_pty.py target/debug/harness
 python3 tests/tui_pty.py target/debug/harness
+python3 tests/start_pty.py target/debug/harness
+python3 tests/supervision.py target/debug/harness
 python3 tests/contracts.py target/debug/harness ../harness-ssd-template ../roblox-sdd-harness
 python3 tests/package.py debug test-dist
 ```
 
-Las pruebas de pseudoterminal en Python se ejecutan en Linux o WSL. Las pruebas de contrato crean proyectos temporales y consultan los adaptadores reales. En Windows descargan las herramientas verificadas en una carpeta temporal, quitan Git y Python del PATH de prueba, instalan dos veces y comprueban una orden de prueba real de SDD y las herramientas de Roblox. Las solicitudes a agentes se simulan sin credenciales. La prueba del instalador cubre rutas con espacios, reinstalación y rechazo de descargas alteradas.
+Las pruebas de pseudoterminal en Python se ejecutan en Linux o WSL. Las pruebas de contrato crean proyectos temporales y consultan los adaptadores reales. En Windows descargan las herramientas verificadas en una carpeta temporal, quitan Git y Python del PATH de prueba, instalan dos veces y comprueban una orden de prueba real de SDD y las herramientas de Roblox. También comprueban la supervisión de procesos, las decisiones de aprobación y el monitor con una cola de CI simulada. Las solicitudes a agentes y las instalaciones por WinGet se simulan sin credenciales ni compras. Estas pruebas no cubren una sesión real con cada proveedor, una instalación real de Visual Studio ni una partida dentro de Studio. La prueba del instalador cubre rutas con espacios, reinstalación y rechazo de descargas alteradas.
 
-La validación de esta versión usa [SDD fd8b8ac](https://github.com/AlexisSM377/harness-ssd-template/commit/fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7) y [Roblox 24.0.0 (961e9d0)](https://github.com/FranciscoCV2707/roblox-sdd-harness/commit/961e9d0aece4caeed28ea4bb9c7329408ace2ca2). La CI se ejecuta en repositorios públicos. Prueba Linux, Windows y macOS Intel. Para Apple Silicon compila de forma cruzada y comprueba la arquitectura y la firma local. Consulta el [historial por versión](CHANGELOG.md).
+La validación de esta versión usa [SDD fd8b8ac](https://github.com/AlexisSM377/harness-ssd-template/commit/fd8b8ac04d90b9ff19d1b8a7df01c5d9798c19b7) y [Roblox 25.0.0 (89b6805)](https://github.com/FranciscoCV2707/roblox-sdd-harness/commit/89b680532f29594e38028488916d23a9746bc4af). La CI se ejecuta en repositorios públicos. Prueba Linux, Windows y macOS Apple Silicon. Para macOS Intel compila de forma cruzada y comprueba la arquitectura y la firma local. Consulta el [historial por versión](CHANGELOG.md).
