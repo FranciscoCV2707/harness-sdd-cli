@@ -119,3 +119,18 @@ fn project_checks_use_the_guarded_launcher() {
         assert_eq!(resources.action, Action::Script(&["resources"]));
     }
 }
+
+#[test]
+fn guide_allows_pagers_to_stop_after_one_card() -> anyhow::Result<()> {
+    struct Closed;
+    impl std::io::Write for Closed {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    assert_eq!(print_guide(Kind::Sdd, "requisitos", Closed)?, 0);
+    Ok(())
+}

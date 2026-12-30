@@ -261,6 +261,19 @@ impl Entry {
 }
 
 pub fn guide(kind: Kind, query: &str) -> Result<i32> {
+    print_guide(kind, query, std::io::stdout().lock())
+}
+
+fn print_guide(kind: Kind, query: &str, mut out: impl std::io::Write) -> Result<i32> {
+    // A pager may intentionally stop reading after the first matching card.
+    macro_rules! line {
+        ($($arg:tt)*) => {
+            if let Err(err)=writeln!(out,$($arg)*) {
+                if err.kind()==std::io::ErrorKind::BrokenPipe {return Ok(0);}
+                return Err(err.into());
+            }
+        };
+    }
     let list = entries(kind);
     let query = query.trim();
     let needle = normalize(query);
@@ -269,23 +282,23 @@ pub fn guide(kind: Kind, query: &str) -> Result<i32> {
         .find(|category| normalize(category.name()) == needle);
     let exact = list.iter().any(|entry| normalize(entry.name) == needle);
     let mut count = 0;
-    println!(
+    line!(
         "Guía de acciones · {}",
         if kind == Kind::Sdd { "SDD" } else { "Roblox" }
     );
     if query.is_empty() {
-        println!("Abre el panel con harness. Pulsa Tab para explorar o Ctrl+K para buscar.");
-        println!("Para ver una ficha, escribe harness guia seguido del nombre. Prueba harness guia requisitos.");
+        line!("Abre el panel con harness. Pulsa Tab para explorar o Ctrl+K para buscar.");
+        line!("Para ver una ficha, escribe harness guia seguido del nombre. Prueba harness guia requisitos.");
         let alternate = if kind == Kind::Sdd {
             Kind::Roblox
         } else {
             Kind::Sdd
         };
-        println!(
+        line!(
             "Para explorar el otro tipo de proyecto usa harness --kind {} guia.",
             alternate.label()
         );
-        println!("Ejecuta las acciones del proyecto solo si confías en sus scripts.");
+        line!("Ejecuta las acciones del proyecto solo si confías en sus scripts.");
     }
     for &category in CATEGORIES {
         let mut results = list
@@ -302,20 +315,20 @@ pub fn guide(kind: Kind, query: &str) -> Result<i32> {
         if results.peek().is_none() {
             continue;
         }
-        println!("\n{} · {}", category.name(), category.summary());
+        line!("\n{} · {}", category.name(), category.summary());
         for entry in results {
             count += 1;
             if query.is_empty() {
-                println!("  {} · {}", entry.name, entry.command());
+                line!("  {} · {}", entry.name, entry.command());
             } else {
-                println!("\n  {} · {}", entry.name, entry.effect.label());
-                println!("  {}", entry.summary);
-                println!("  Cómo usarla · {}", entry.how);
+                line!("\n  {} · {}", entry.name, entry.effect.label());
+                line!("  {}", entry.summary);
+                line!("  Cómo usarla · {}", entry.how);
                 if matches!(entry.action, Action::Script(_) | Action::Cli(["resources"])) {
-                    println!("  Ejecuta un script. Confirma solo si confías en la carpeta.");
+                    line!("  Ejecuta un script. Confirma solo si confías en la carpeta.");
                 }
-                println!("  Después · {}", entry.next);
-                println!("  {}", entry.command());
+                line!("  Después · {}", entry.next);
+                line!("  {}", entry.command());
             }
         }
     }
