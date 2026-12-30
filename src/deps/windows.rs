@@ -115,8 +115,13 @@ fn unpack(base: &Path, system: &Path, pkg: &Package) -> Result<()> {
     let archive = stage
         .path()
         .join(if git { "git.7z.exe" } else { "python.tar.gz" });
-    let dir = stage.path().join("files");
-    fs::create_dir(&dir)?;
+    // PortableGit is a 7z SFX with its own InstallPath (%%S/PortableGit).
+    // Keep the verified extractor in an empty staging directory and use its
+    // embedded destination. The regular 7z CLI's -o is ignored by this SFX.
+    let dir = stage.path().join(if git { "PortableGit" } else { "files" });
+    if !git {
+        fs::create_dir(&dir)?;
+    }
     println!("Descargando {} desde GitHub…", pkg.dir);
     let mut curl = Command::new(system.join("curl.exe"));
     let status = crate::project::local(&mut curl)
@@ -147,9 +152,7 @@ fn unpack(base: &Path, system: &Path, pkg: &Package) -> Result<()> {
     println!("SHA-256 correcto · extrayendo {}", pkg.dir);
     let mut extract = if git {
         let mut sfx = Command::new(&archive);
-        let mut out = std::ffi::OsString::from("-o");
-        out.push(&dir);
-        sfx.args(["-y", "-gm2"]).arg(out);
+        sfx.args(["-y", "-gm2"]);
         sfx
     } else {
         let mut tar = Command::new(system.join("tar.exe"));
@@ -166,13 +169,33 @@ fn unpack(base: &Path, system: &Path, pkg: &Package) -> Result<()> {
         pkg.dir
     );
     let exe = dir.join(pkg.executable);
-    let valid = if git {
-        super::works(&exe, &["--version"])
-            && super::works(&dir.join("usr/bin/bash.exe"), &["--version"])
+    ensure!(
+        exe.is_file(),
+        "No se encontró {} después de la extracción",
+        exe.display()
+    );
+    if git {
+        for tool in [exe, dir.join("usr/bin/bash.exe")] {
+            let output = crate::project::local(&mut Command::new(&tool))
+                .current_dir(&dir)
+                .arg("--version")
+                .output()
+                .with_context(|| format!("No se pudo ejecutar {}", tool.display()))?;
+            ensure!(
+                output.status.success(),
+                "Error al comprobar {} ({}) · {}",
+                tool.display(),
+                output.status,
+                crate::project::clean(&String::from_utf8_lossy(&output.stderr))
+            );
+        }
     } else {
-        super::python_ok(&exe)
-    };
-    ensure!(valid, "Falló la comprobación de {}", pkg.dir);
+        ensure!(
+            super::python_ok(&exe),
+            "Falló la comprobación de {}",
+            pkg.dir
+        );
+    }
     fs::write(dir.join(".harness-sha256"), pkg.digest)?;
     fs::rename(&dir, &dest).with_context(|| format!("No se pudo activar {}", dest.display()))?;
     Ok(())

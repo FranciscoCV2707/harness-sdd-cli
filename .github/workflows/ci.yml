@@ -23,6 +23,7 @@ jobs:
     env:
       CARGO_BUILD_JOBS: 4
       CARGO_INCREMENTAL: "0"
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -56,6 +57,7 @@ jobs:
           if [[ "$RUNNER_OS" == "Linux" ]]; then export TEST_BOOTSTRAP=1; fi
           python tests/contracts.py target/debug/harness "$RUNNER_TEMP/sdd" "$RUNNER_TEMP/roblox"
       - run: cargo test --locked --all-targets
+        if: success() || failure()
         timeout-minutes: 5
       - run: cargo clippy --locked --all-targets
       - name: Test per-user installer and verify corrupted asset rejection

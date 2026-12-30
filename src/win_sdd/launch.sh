@@ -1,6 +1,6 @@
 # Invoked via Git for Windows bash -c. User input arrives only in "$@".
 set -eu
-export PATH="/usr/bin:/mingw64/bin:$PATH"
+export PATH="/usr/bin:/ucrt64/bin:/mingw64/bin:$PATH"
 if [[ -z ${HARNESS_CLI_PYTHON:-} ]]; then
     echo "Falta Python para Windows. Ejecuta harness deps --install." >&2
     exit 127
